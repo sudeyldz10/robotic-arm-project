@@ -3,13 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Karton Robot Kol Simülasyonu</title>
+<title>4 DOF Robot Kol Simülasyonu</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; overflow: hidden; font-family: system-ui, -apple-system, sans-serif; background: #1b1e23; color: #e6e8eb; }
-  #panel { position: absolute; top: 12px; left: 12px; width: 310px; max-height: calc(100vh - 24px); overflow-y: auto;
-           background: rgba(18, 20, 24, .9); border: 1px solid #2e333b; border-radius: 10px; padding: 14px 16px;
-           font-size: 13px; line-height: 1.45; }
+  #panel { position: absolute; top: 12px; left: 12px; width: 290px; background: rgba(18, 20, 24, .9);
+           border: 1px solid #2e333b; border-radius: 10px; padding: 14px 16px; font-size: 13px; line-height: 1.45; }
   h1 { font-size: 15px; margin: 0 0 10px; font-weight: 600; }
   h2 { font-size: 12px; margin: 12px 0 6px; color: #9aa3ad; font-weight: 600; }
   table { border-collapse: collapse; width: 100%; }
@@ -18,15 +17,11 @@
   kbd { background: #2c323b; border: 1px solid #454d58; border-bottom-width: 2px; border-radius: 4px;
         padding: 0 5px; font: 11px/1.6 ui-monospace, monospace; }
   .pad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
-  .pad.eklem { grid-template-columns: 64px 1fr 1fr; align-items: center; }
-  .pad.eklem span { color: #9aa3ad; font-size: 12px; }
   .pad button, .wide { background: #2a3038; color: #e6e8eb; border: 1px solid #3c444f; border-radius: 6px;
         padding: 7px 2px; font-size: 12px; cursor: pointer; user-select: none; touch-action: none; }
-  .pad button small { color: #8a929c; font: 10px ui-monospace, monospace; margin-left: 3px; }
   .pad button:active, .pad button.on { background: #f28c28; color: #111; border-color: #f28c28; }
-  .pad button:active small, .pad button.on small { color: #111; }
   .wide { width: 100%; margin-top: 6px; padding: 8px; }
-  .wide.bagli, .wide.calisiyor { background: #1f6f43; border-color: #2a9d5c; }
+  .wide.bagli { background: #1f6f43; border-color: #2a9d5c; }
   .mono { font-family: ui-monospace, monospace; font-size: 12px; }
   #skor.tamam { color: #4cd17f; font-weight: 600; }
   #ipucu { color: #f2c14e; margin-top: 4px; min-height: 1.45em; }
@@ -42,18 +37,17 @@
 </head>
 <body>
 <div id="panel">
-  <h1>Karton Robot Kol</h1>
+  <h1>4 DOF Robot Kol</h1>
   <table>
     <tr><td>Yukarı / Aşağı</td><td><kbd>W</kbd> <kbd>S</kbd></td></tr>
     <tr><td>Sola / Sağa</td><td><kbd>A</kbd> <kbd>D</kbd> &nbsp;veya <kbd>←</kbd> <kbd>→</kbd></td></tr>
     <tr><td>İleri / Geri</td><td><kbd>R</kbd> <kbd>F</kbd> &nbsp;veya <kbd>↑</kbd> <kbd>↓</kbd></td></tr>
     <tr><td>Kıskaç aç / kapat</td><td><kbd>O</kbd> <kbd>K</kbd> &nbsp;<kbd>Boşluk</kbd></td></tr>
-    <tr><td>Otomatik görev</td><td><kbd>T</kbd></td></tr>
-    <tr><td>Sıfırla (açılış pozu)</td><td><kbd>V</kbd></td></tr>
-    <tr><td>Küpleri yeniden diz</td><td><kbd>N</kbd></td></tr>
+    <tr><td>Sıfırla (ev konumu)</td><td><kbd>V</kbd></td></tr>
+    <tr><td>Cisimleri yeniden diz</td><td><kbd>N</kbd></td></tr>
   </table>
 
-  <h2>EKRAN TUŞLARI (kıskaç ucunu taşır)</h2>
+  <h2>EKRAN TUŞLARI</h2>
   <div class="pad">
     <button data-act="yukari">Yukarı</button>
     <button data-act="ileri">İleri</button>
@@ -64,28 +58,18 @@
     <button data-act="sag">Sağ</button>
     <button data-act="kapat">Kapat</button>
   </div>
-
-  <h2>EKLEM BUTONLARI (breadboard'daki gibi, tuş <kbd>1</kbd>–<kbd>8</kbd>)</h2>
-  <div class="pad eklem">
-    <span>Taban</span>   <button data-eklem="yaw+">Sol<small>pin 2</small></button>    <button data-eklem="yaw-">Sağ<small>pin 4</small></button>
-    <span>Omuz</span>    <button data-eklem="omuz+">İleri<small>pin 7</small></button>  <button data-eklem="omuz-">Geri<small>pin 8</small></button>
-    <span>Dirsek</span>  <button data-eklem="dirsek+">Aşağı<small>12</small></button>  <button data-eklem="dirsek-">Yukarı<small>13</small></button>
-    <span>Gripper</span> <button data-eklem="kiskac+">Aç<small>A0</small></button>     <button data-eklem="kiskac-">Kapat<small>A1</small></button>
-  </div>
-  <button class="wide" id="otomatik">Otomatik görev (A2)</button>
   <button class="wide" id="sifirla">Sıfırla</button>
 
   <h2>DURUM</h2>
   <div class="mono" id="konum"></div>
   <div class="mono" id="eklemler"></div>
-  <div class="mono" id="servolar"></div>
   <div class="mono" id="kiskac"></div>
   <div id="skor"></div>
   <div id="ipucu"></div>
 
   <h2>ARDUINO</h2>
   <button class="wide" id="baglan">Arduino'ya bağlan (USB)</button>
-  <div class="not" id="baglantiNot">Chrome veya Edge gerekir. Kola robot_kol/robot_kol.ino yüklü olmalı. Bağlanınca simülasyondaki hareket gerçek kola da gider.</div>
+  <div class="not" id="baglantiNot">Chrome veya Edge gerekir. Bağlanınca simülasyondaki hareket gerçek kola da gider.</div>
 </div>
 
 <script src="kinematik.js"></script>
@@ -95,25 +79,22 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
-// Ölçüler, eklem sınırları ve ters kinematik kinematik.js içinde (src/main.cpp ve robot_kol.ino ile aynı)
-const K = window.Kinematik;
-const { GX, GZ, SINIR, EV, HOME, KISKAC_ACIK } = K;
-const HIZ = 80;              // mm/s en yüksek kartezyen hız
-const IVME = 8;              // hızlanma/yavaşlama yumuşaklığı
-const SERVO_HIZ = 100;       // °/s: Arduino'daki gibi 15 ms'de en fazla 1.5°
-const BUTON_HIZ = 46;        // °/s: main.cpp'de butona basılıyken 15 ms'de 0.7°
-const KISKAC_HIZ = 60;       // °/s, O / K tuşları
-const PARMAK_UZAKLIK = 60;   // menteşeden tutma noktasına (mm): açıklık = 10 + 2·60·sin(kıskaç)
-const KUP = 10;              // küp kenarı (mm)
+// Ölçüler ve ters kinematik kinematik.js içinde (Arduino koduyla aynı değerler)
+// Ters kinematik: matris tabanlı (DH + Jacobian), her karede bir önceki çözümden başlar
+const { H, L1, L2, G, HOME, ikMatris } = window.Kinematik;
+const HIZ = 120;          // mm/s en yüksek hız
+const IVME = 8;           // hızlanma/yavaşlama yumuşaklığı
+const KISKAC_HIZ = 160;   // %/s
+const MAKS_ACIKLIK = 50;  // mm, kıskaç tam açıkken parmak arası
 const rad = d => d * Math.PI / 180;
-const sinirla = (v, [lo, hi]) => Math.min(hi, Math.max(lo, v));
 
-// ---- Sahne (three.js: x ileri, y yukarı, z = robotun sağı) ----
+// ---- Sahne ----
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x1b1e23);
-const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 1, 5000);
-camera.position.set(330, 300, 330);
+const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 1, 5000);
+camera.position.set(-400, 330, 230);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
@@ -126,58 +107,65 @@ const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(30, 30, -30);
+controls.target.set(110, 60, 0);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
 controls.update();
 
 scene.add(new THREE.HemisphereLight(0xffffff, 0x3a3e48, 0.35));
 const sun = new THREE.DirectionalLight(0xffffff, 1.8);
-sun.position.set(200, 500, 220);
+sun.position.set(250, 650, 300);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.bias = -0.0004;
 sun.shadow.radius = 4;
-Object.assign(sun.shadow.camera, { left: -320, right: 320, top: 320, bottom: -320, near: 10, far: 1200 });
+Object.assign(sun.shadow.camera, { left: -450, right: 450, top: 450, bottom: -450, near: 10, far: 1500 });
 scene.add(sun);
 
-const table = new THREE.Mesh(new THREE.BoxGeometry(700, 20, 560),
-  new THREE.MeshStandardMaterial({ color: 0x8a6c4f, roughness: .8 }));
-table.position.set(60, -10, 0);
+const table = new THREE.Mesh(new RoundedBoxGeometry(900, 20, 700, 4, 6),
+  new THREE.MeshStandardMaterial({ color: 0x7d6249, roughness: .8 }));
+table.position.set(100, -10, 0);
 table.receiveShadow = true;
 scene.add(table);
-const grid = new THREE.GridHelper(500, 20, 0x000000, 0x000000);
+const grid = new THREE.GridHelper(700, 14, 0x000000, 0x000000);
 grid.material.transparent = true; grid.material.opacity = .1;
-grid.position.set(60, .3, 0);
+grid.position.set(100, .3, 0);
 scene.add(grid);
 
-function yaziDokusu(metin, renk, arka = 'rgba(15,17,21,.78)') {
+// Bırakma alanı (robotun sağında)
+const ZONE = { x: 33, z: 187, s: 80 };
+const zone = new THREE.Mesh(new THREE.PlaneGeometry(ZONE.s, ZONE.s),
+  new THREE.MeshStandardMaterial({ color: 0x2a9d5c, transparent: true, opacity: .55 }));
+zone.rotation.x = -Math.PI / 2;
+zone.position.set(ZONE.x, .6, ZONE.z);
+zone.receiveShadow = true;
+scene.add(zone);
+
+// Masadaki yön okları: tuşların kolu robota göre nereye götürdüğünü her kamera açısından gösterir
+function yazi(metin, renk) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 64;
   const g = c.getContext('2d');
-  g.fillStyle = arka; g.beginPath(); g.roundRect(4, 8, 248, 48, 12); g.fill();
+  g.fillStyle = 'rgba(15,17,21,.78)'; g.beginPath(); g.roundRect(4, 8, 248, 48, 12); g.fill();
   g.fillStyle = renk; g.font = '600 30px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText(metin, 128, 33);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-function yazi(metin, renk) {
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: yaziDokusu(metin, renk), depthTest: false }));
-  sp.scale.set(52, 13, 1); sp.renderOrder = 10;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false }));
+  sp.scale.set(64, 16, 1); sp.renderOrder = 10;
   return sp;
 }
-// Masadaki yön okları: tuşların kolu robota göre nereye götürdüğünü her kamera açısından gösterir
-for (const [yon, metin, renk, bas] of [
-  [new THREE.Vector3(1, 0, 0), 'İleri (R)', '#ff7b6b', 165], [new THREE.Vector3(-1, 0, 0), 'Geri (F)', '#ff7b6b', 108],
-  [new THREE.Vector3(0, 0, -1), 'Sol (A)', '#6bc4ff', 150],  [new THREE.Vector3(0, 0, 1), 'Sağ (D)', '#6bc4ff', 150],
+for (const [yon, metin, renk] of [
+  [new THREE.Vector3(1, 0, 0), 'İleri (R)', '#ff7b6b'], [new THREE.Vector3(-1, 0, 0), 'Geri (F)', '#ff7b6b'],
+  [new THREE.Vector3(0, 0, -1), 'Sol (A)', '#6bc4ff'],  [new THREE.Vector3(0, 0, 1), 'Sağ (D)', '#6bc4ff'],
 ]) {
-  scene.add(new THREE.ArrowHelper(yon, yon.clone().multiplyScalar(bas).setY(1.5), 30, renk, 10, 8));
+  const ok = new THREE.ArrowHelper(yon, yon.clone().multiplyScalar(62).setY(1.5), 38, renk, 12, 9);
+  scene.add(ok);
   const etiket = yazi(metin, renk);
-  etiket.position.copy(yon.clone().multiplyScalar(bas + 52).setY(8));
+  etiket.position.copy(yon.clone().multiplyScalar(122).setY(10));
   scene.add(etiket);
 }
 
 // ---- Yedek robot (Blender modeli yüklenemezse görünür) ----
-const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .6, ...o });
+const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .45, metalness: .1, ...o });
 function mesh(geo, mat, parent, pos) {
   const m = new THREE.Mesh(geo, mat);
   m.castShadow = m.receiveShadow = true;
@@ -186,22 +174,24 @@ function mesh(geo, mat, parent, pos) {
   return m;
 }
 function yedekRobot() {
-  const karton = M(0x9a6b3c), cubuk = M(0xe2c08c), servo = M(0x2f6fb5);
+  const turuncu = M(0xf28c28), koyu = M(0x2c3138), gri = M(0xb5bcc4);
   const kok = new THREE.Group(); scene.add(kok);
-  mesh(new THREE.BoxGeometry(170, 14, 130), karton, kok, [0, 7, 0]);
-  mesh(new THREE.BoxGeometry(140, 14, 110), karton, kok, [0, 21, 0]);
-  mesh(new THREE.BoxGeometry(100, 12, 80), karton, kok, [0, 34, 0]);
-  const govde = new THREE.Group(); govde.position.y = 40; kok.add(govde);
-  mesh(new THREE.BoxGeometry(96, 6, 80), karton, govde, [0, 3, 0]);
-  for (const s of [1, -1]) mesh(new THREE.BoxGeometry(12, 23, 22), servo, govde, [0, 36, -s * 38]);
-  const omuz = new THREE.Group(); omuz.position.y = 31; govde.add(omuz);
-  for (const s of [1, -1]) mesh(new THREE.BoxGeometry(32, 88, 2.5), cubuk, omuz, [0, 30, s * 12]);
-  const dirsek = new THREE.Group(); dirsek.position.y = K.L1; omuz.add(dirsek);
-  for (const s of [1, -1]) mesh(new THREE.BoxGeometry(62, 2.5, 16), cubuk, dirsek, [17, s * 11, 0]);
-  mesh(new THREE.BoxGeometry(38, 6, 40), karton, dirsek, [51, 0, 0]);
-  const parmak = z => { const g = new THREE.Group(); g.position.set(55, GZ, z); dirsek.add(g);
-    mesh(new THREE.BoxGeometry(83, 14, 3), cubuk, g, [37.5, 0, 0]); return g; };
-  return { kok, govde, omuz, dirsek, parmakSol: parmak(-6.5), parmakSag: parmak(6.5), birim: 1, ad: 'yedek' };
+  const pim = (p, r, len) => { mesh(new THREE.CylinderGeometry(r, r, len, 24), koyu, p).rotation.x = Math.PI / 2; };
+  mesh(new THREE.CylinderGeometry(50, 55, 16, 40), koyu, kok, [0, 8, 0]);
+  const govde = new THREE.Group(); kok.add(govde);
+  mesh(new THREE.CylinderGeometry(34, 38, H - 26, 32), turuncu, govde, [0, 16 + (H - 26) / 2, 0]);
+  const omuz = new THREE.Group(); omuz.position.y = H; govde.add(omuz);
+  pim(omuz, 8, 42);
+  mesh(new THREE.BoxGeometry(L1, 14, 20), turuncu, omuz, [L1 / 2, 0, 0]);
+  const dirsek = new THREE.Group(); dirsek.position.x = L1; omuz.add(dirsek);
+  mesh(new THREE.BoxGeometry(L2, 12, 16), gri, dirsek, [L2 / 2, 0, 0]);
+  const bilek = new THREE.Group(); bilek.position.x = L2; dirsek.add(bilek);
+  mesh(new THREE.BoxGeometry(24, 18, 64), koyu, bilek, [14, 0, 0]);
+  const parmakSol = mesh(new THREE.BoxGeometry(52, 14, 4), turuncu, bilek, [G - 8, 0, 0]);
+  const parmakSag = mesh(new THREE.BoxGeometry(52, 14, 4), turuncu, bilek, [G - 8, 0, 0]);
+  // parmaklar mesh merkezli; Blender modeliyle aynı davranması için orijini bileğe taşı
+  for (const p of [parmakSol, parmakSag]) { const g = new THREE.Group(); bilek.add(g); p.position.set(G - 8, 0, 0); g.add(p); }
+  return { kok, govde, omuz, dirsek, bilek, parmakSol: parmakSol.parent, parmakSag: parmakSag.parent, birim: 1, ad: 'yedek' };
 }
 
 // R: o an kullanılan robotun eklem düğümleri. birim = düğüm içi uzunluk birimi (mm için 1, metre için 0.001)
@@ -215,10 +205,10 @@ if (window.ROBOT_GLB) {
     kok.scale.setScalar(1000);   // Blender metre -> sahne mm
     kok.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
     const bul = ad => kok.getObjectByName(ad);
-    const yeni = { kok, govde: bul('Govde'), omuz: bul('Omuz'), dirsek: bul('Dirsek'),
+    const yeni = { kok, govde: bul('Govde'), omuz: bul('Omuz'), dirsek: bul('Dirsek'), bilek: bul('Bilek'),
                    parmakSol: bul('ParmakSol'), parmakSag: bul('ParmakSag'), birim: 0.001, ad: 'blender' };
     if (Object.values(yeni).some(v => v === undefined)) { modelDurumu = 'model eksik düğüm içeriyor, yedek kullanılıyor'; return; }
-    if (tutulan) birak();
+    if (tutulan) { scene.attach(tutulan); tutulan.userData.dusuyor = true; tutulan = null; }
     scene.add(kok);
     scene.remove(R.kok);
     R = yeni;
@@ -229,138 +219,77 @@ if (window.ROBOT_GLB) {
 }
 
 // Hedef işareti ve masaya inen nişan çizgisi
-const hedefIsaret = new THREE.Mesh(new THREE.SphereGeometry(3, 16, 12),
+const hedefIsaret = new THREE.Mesh(new THREE.SphereGeometry(4, 16, 12),
   new THREE.MeshBasicMaterial({ color: 0xff4d4d, transparent: true, opacity: .45 }));
 scene.add(hedefIsaret);
 const nisanGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
 const nisan = new THREE.Line(nisanGeo, new THREE.LineBasicMaterial({ color: 0xff4d4d, transparent: true, opacity: .55 }));
 scene.add(nisan);
-const nisanNokta = new THREE.Mesh(new THREE.CircleGeometry(3, 24), new THREE.MeshBasicMaterial({ color: 0xff4d4d }));
+const nisanNokta = new THREE.Mesh(new THREE.CircleGeometry(5, 24), new THREE.MeshBasicMaterial({ color: 0xff4d4d }));
 nisanNokta.rotation.x = -Math.PI / 2;
 scene.add(nisanNokta);
 
-// ---- Küpler ve hedefleri (src/main.cpp'deki görevle aynı: r = 120 mm, açılar derece, sol = +) ----
-const GOREV_R = 120, HOVER_Z = 45, KUP_YARIM = KUP / 2;
-const KUPLER = [
-  { ad: 'kırmızı', renk: 0xe5484d, css: '#e5484d', yaw: -70, hedefYaw: 55, harf: 'A' },
-  { ad: 'yeşil',   renk: 0x30a46c, css: '#30a46c', yaw: -40, hedefYaw: 85, harf: 'B' },
-  { ad: 'mavi',    renk: 0x3e63dd, css: '#3e63dd', yaw: -10, hedefYaw: 25, harf: 'C' },
+// ---- Küçük cisimler ----
+const SEKILLER = [
+  { ad: 'küp',      w: 22, h: 22, geo: () => new RoundedBoxGeometry(22, 22, 22, 4, 3) },
+  { ad: 'silindir', w: 20, h: 26, geo: () => new THREE.CylinderGeometry(10, 10, 26, 32) },
+  { ad: 'top',      w: 22, h: 22, geo: () => new THREE.SphereGeometry(11, 32, 20) },
 ];
-const kutupsal = (yaw, r = GOREV_R) => ({ x: r * Math.cos(rad(yaw)), y: r * Math.sin(rad(yaw)) });
-function hedefDokusu(k, dolu) {
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const g = c.getContext('2d');
-  g.globalAlpha = dolu ? .85 : .3; g.fillStyle = k.css; g.fillRect(0, 0, 128, 128);
-  g.globalAlpha = 1; g.strokeStyle = k.css; g.lineWidth = 8; g.strokeRect(4, 4, 120, 120);
-  g.fillStyle = dolu ? '#fff' : k.css; g.font = 'bold 64px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(dolu ? '✓' : k.harf, 64, 68);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-const HEDEF_BOY = 24;
-const hedefler = KUPLER.map(k => {
-  const p = kutupsal(k.hedefYaw);
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(HEDEF_BOY, HEDEF_BOY),
-    new THREE.MeshStandardMaterial({ map: hedefDokusu(k, false), transparent: true }));
-  m.rotation.x = -Math.PI / 2; m.rotation.z = rad(k.hedefYaw);
-  m.position.set(p.x, .6, -p.y);
-  m.receiveShadow = true;
-  m.userData = { bos: m.material.map, dolu: hedefDokusu(k, true), x: p.x, y: p.y };
-  scene.add(m);
-  return m;
-});
-
+const RENKLER = [0xe74c3c, 0x3498db, 0x2ecc71, 0xf1c40f, 0x9b59b6, 0x1abc9c, 0xe84393];
 let cisimler = [];
 let tutulan = null;
+
 function cisimleriDiz() {
-  if (tutulan) birak();
+  tutulan = null;
   cisimler.forEach(o => o.parent.remove(o));
-  cisimler = KUPLER.map((k, i) => {
-    const p = kutupsal(k.yaw);
-    const m = mesh(new THREE.BoxGeometry(KUP, KUP, KUP), M(k.renk, { roughness: .45 }), scene, [p.x, KUP_YARIM, -p.y]);
-    m.name = `${k.ad}-küp`;
-    m.rotation.y = rad(k.yaw);
-    m.userData = { w: KUP, h: KUP, dusuyor: false, vy: 0, hedef: i };
-    return m;
-  });
+  cisimler = [];
+  let deneme = 0;
+  while (cisimler.length < 7 && deneme++ < 500) {
+    const yaw = rad(-45 + Math.random() * 125);
+    const r = 130 + Math.random() * 110;
+    const x = r * Math.cos(yaw), z = -r * Math.sin(yaw);
+    if (cisimler.some(o => Math.hypot(o.position.x - x, o.position.z - z) < 42)) continue;
+    const i = cisimler.length, s = SEKILLER[i % SEKILLER.length];
+    const m = mesh(s.geo(), M(RENKLER[i % RENKLER.length], { roughness: .35 }), scene, [x, s.h / 2, z]);
+    m.name = `${s.ad}-${i}`;
+    m.rotation.y = Math.random() * Math.PI;
+    m.userData = { w: s.w, h: s.h, dusuyor: false, vy: 0 };
+    cisimler.push(m);
+  }
 }
 cisimleriDiz();
 
 // ---- Durum ----
-let cozum = { ...EV };                 // eklem hedefleri (derece)
-let hedef = { ...HOME };               // cozum'un tutma noktası (mm)
+let hedef = { ...HOME };
 const hiz = { x: 0, y: 0, z: 0 };
-let kiskacHedef = 0, kiskac = 0;       // derece, 0 = kapalı (main.cpp ile aynı)
-const eklem = { ...EV };               // ekranda görünen (servo hızıyla ilerleyen) açılar
+let kiskac = 100, kiskacHedef = 100;              // % açıklık
+let cozum = ikMatris(HOME.x, HOME.y, HOME.z);      // hedefin eklem açıları (son matris IK çözümü)
+const eklem = { yaw: cozum.yaw, a: cozum.a, b: cozum.b };  // ekranda görünen (yumuşatılmış) açılar
 const aktif = new Set();
-let otomatik = null;                   // { adimlar, i, ayarlandi, vardi }
 
-function sifirla() { otomatikDurdur(); cozum = { ...EV }; hedef = { ...HOME }; hiz.x = hiz.y = hiz.z = 0; kiskacHedef = 0; }
+function sifirla() { hedef = { ...HOME }; cozum = ikMatris(HOME.x, HOME.y, HOME.z); hiz.x = hiz.y = hiz.z = 0; kiskacHedef = 100; }
 
-// ---- Otomatik görev: src/main.cpp buildWaypoints() ile aynı adımlar ----
-function otomatikBaslat() {
-  const ust = K.ik(GOREV_R, 0, HOVER_Z), alt = K.ik(GOREV_R, 0, KUP_YARIM);
-  const adimlar = [];
-  const ekle = (yaw, p, kis) => adimlar.push({ yaw, omuz: p.omuz, dirsek: p.dirsek, kiskac: kis });
-  for (const k of KUPLER) {
-    ekle(k.yaw, ust, KISKAC_ACIK);        // küpün üstüne git, kıskacı aç
-    ekle(k.yaw, alt, KISKAC_ACIK);        // in
-    ekle(k.yaw, alt, 0);                  // tut
-    ekle(k.yaw, ust, 0);                  // kaldır
-    ekle(k.hedefYaw, ust, 0);             // hedefin üstüne git
-    ekle(k.hedefYaw, alt, 0);             // in
-    ekle(k.hedefYaw, alt, KISKAC_ACIK);   // bırak
-    ekle(k.hedefYaw, ust, KISKAC_ACIK);   // yukarı çık
-  }
-  adimlar.push({ ...EV, kiskac: 0 });     // açılış pozuna dön
-  otomatik = { adimlar, i: 0, ayarlandi: false, vardi: 0 };
-  hiz.x = hiz.y = hiz.z = 0;
-}
-function otomatikDurdur() { otomatik = null; }
-function otomatikAdim(now) {
-  if (!otomatik) return;
-  const a = otomatik.adimlar[otomatik.i];
-  if (!otomatik.ayarlandi) {
-    cozum = { yaw: a.yaw, omuz: a.omuz, dirsek: a.dirsek }; hedef = K.fk(cozum); kiskacHedef = a.kiskac;
-    otomatik.ayarlandi = true; otomatik.vardi = 0;
-    return;
-  }
-  const vardi = ['yaw', 'omuz', 'dirsek'].every(n => Math.abs(eklem[n] - cozum[n]) < 0.6)
-    && Math.abs(kiskac - kiskacHedef) < 0.6;
-  if (!vardi) return;
-  if (!otomatik.vardi) otomatik.vardi = now;
-  else if (now - otomatik.vardi > 250) {
-    otomatik.i++; otomatik.ayarlandi = false;
-    if (otomatik.i >= otomatik.adimlar.length) otomatik = null;
-  }
-}
-
-// ---- Tuşlar ----
 const TUSLAR = {
   KeyW: 'yukari', KeyS: 'asagi', KeyA: 'sol', KeyD: 'sag', KeyR: 'ileri', KeyF: 'geri',
   ArrowUp: 'ileri', ArrowDown: 'geri', ArrowLeft: 'sol', ArrowRight: 'sag',
   PageUp: 'yukari', PageDown: 'asagi',
   KeyO: 'ac', KeyK: 'kapat',
-  Digit1: 'yaw+', Digit2: 'yaw-', Digit3: 'omuz+', Digit4: 'omuz-',
-  Digit5: 'dirsek+', Digit6: 'dirsek-', Digit7: 'kiskac+', Digit8: 'kiskac-',
 };
-const elle = () => { if (otomatik) otomatikDurdur(); };
 addEventListener('keydown', e => {
-  if (TUSLAR[e.code]) { aktif.add(TUSLAR[e.code]); elle(); e.preventDefault(); }
+  if (TUSLAR[e.code]) { aktif.add(TUSLAR[e.code]); e.preventDefault(); }
   else if (e.code === 'KeyV') sifirla();
   else if (e.code === 'KeyN') cisimleriDiz();
-  else if (e.code === 'KeyT' && !e.repeat) otomatik ? otomatikDurdur() : otomatikBaslat();
-  else if (e.code === 'Space') { elle(); kiskacHedef = kiskacHedef >= KISKAC_ACIK / 2 ? 0 : KISKAC_ACIK; e.preventDefault(); }
+  else if (e.code === 'Space') { kiskacHedef = kiskacHedef > 50 ? 0 : 100; e.preventDefault(); }
 });
 addEventListener('keyup', e => { if (TUSLAR[e.code]) aktif.delete(TUSLAR[e.code]); });
 addEventListener('blur', () => aktif.clear());
 
 document.querySelectorAll('.pad button').forEach(b => {
-  const act = b.dataset.act || b.dataset.eklem;
-  b.addEventListener('pointerdown', e => { aktif.add(act); elle(); b.setPointerCapture(e.pointerId); });
+  const act = b.dataset.act;
+  b.addEventListener('pointerdown', e => { aktif.add(act); b.setPointerCapture(e.pointerId); });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, () => aktif.delete(act));
 });
 document.getElementById('sifirla').onclick = sifirla;
-document.getElementById('otomatik').onclick = () => otomatik ? otomatikDurdur() : otomatikBaslat();
 
 // ---- Arduino bağlantısı (Web Serial) ----
 let port = null, yazici = null, sonMesaj = '', sonGonderim = 0, sonZorunlu = 0;
@@ -381,14 +310,14 @@ baglanBtn.onclick = async () => {
     yazici = port.writable.getWriter();
     sonMesaj = '';
     baglanBtn.textContent = 'Bağlı — kesmek için tıkla'; baglanBtn.classList.add('bagli');
-    baglantiNot.textContent = 'Eklem açıları gönderiliyor (J taban,omuz,dirsek,kıskaç).';
+    baglantiNot.textContent = 'Konum komutları gönderiliyor (P x,y,z,kıskaç).';
   } catch (err) {
     port = yazici = null;
     baglantiNot.textContent = 'Bağlanamadı: ' + err.message;
   }
 };
 function arduinoMesaji() {
-  return `J${Math.round(cozum.yaw)},${Math.round(cozum.omuz)},${Math.round(cozum.dirsek)},${Math.round(kiskacHedef)}\n`;
+  return `P${Math.round(hedef.x)},${Math.round(hedef.y)},${Math.round(hedef.z)},${Math.round(kiskac)}\n`;
 }
 function arduinoyaGonder(now) {
   if (!yazici || now - sonGonderim < 60) return;
@@ -401,37 +330,15 @@ function arduinoyaGonder(now) {
   }
 }
 
-// ---- Tutma / bırakma ----
-const v = new THREE.Vector3();
-const yerel = o => R.dirsek.worldToLocal(o.getWorldPosition(v)).divideScalar(R.birim);   // ön kol çerçevesinde, mm
-function tut(o) {
-  tutulan = o;
-  R.dirsek.attach(o);
-  const p = yerel(o);
-  o.position.set(p.x * R.birim, GZ * R.birim, 0);
-  o.rotation.set(0, 0, 0);
-}
-function birak() {
-  const o = tutulan;
-  tutulan = null;
-  scene.attach(o);
-  o.rotation.set(0, o.rotation.y, 0);
-  o.userData.dusuyor = true;
-  o.userData.vy = 0;
-}
-
 // ---- Döngü ----
+const v = new THREE.Vector3();
 const clock = new THREE.Clock();
 const el = id => document.getElementById(id);
-let hudT = 0, yerinde = 0;
-const yerindeMi = o => {
-  const h = hedefler[o.userData.hedef].userData, p = o.getWorldPosition(v);
-  return o !== tutulan && !o.userData.dusuyor && Math.abs(p.x - h.x) < HEDEF_BOY / 2 && Math.abs(-p.z - h.y) < HEDEF_BOY / 2 && p.y < KUP;
-};
+let hudT = 0, alanda = 0;
 
 function guncelle(dt, now) {
-  // 1a) Kartezyen tuşlar: tutma noktası ivmeli hareket eder, eklemleri ters kinematik bulur.
-  //     Her eksen ayrı denenir; sınıra gelince o eksen durur, diğerleri kaymaya devam eder.
+  // 1) Hedef konumu: hız tuşlara göre yumuşakça artar/azalır (ivmeli hareket).
+  //    Her eksen ayrı denenir; sınıra gelince o eksen durur, diğerleri kaymaya devam eder.
   const yon = {
     x: aktif.has('ileri') - aktif.has('geri'),
     y: aktif.has('sol') - aktif.has('sag'),
@@ -443,51 +350,57 @@ function guncelle(dt, now) {
     if (Math.abs(hiz[ax]) < 0.5 && !yon[ax]) { hiz[ax] = 0; continue; }
     const c = { ...hedef };
     c[ax] += hiz[ax] * dt;
-    const yeni = K.ik(c.x, c.y, c.z, cozum);
+    const yeni = ikMatris(c.x, c.y, c.z, cozum);   // sıcak başlangıç: ~2 iterasyonda yakınsar
     if (yeni) { hedef = c; cozum = yeni; } else hiz[ax] = 0;
   }
 
-  // 1b) Eklem butonları: main.cpp'deki gibi basılı tutulan eklem sabit hızla döner
-  for (const n of ['yaw', 'omuz', 'dirsek']) {
-    const d = aktif.has(n + '+') - aktif.has(n + '-');
-    if (!d) continue;
-    const c = { ...cozum, [n]: sinirla(cozum[n] + d * BUTON_HIZ * dt, SINIR[n]) };
-    const p = K.fk(c);
-    if (p.z >= K.zemin(p.x, p.y) + K.Z_MIN) { cozum = c; hedef = p; }   // masaya / tabana girmesin
-  }
-  kiskacHedef = sinirla(kiskacHedef + ((aktif.has('ac') || aktif.has('kiskac+')) - (aktif.has('kapat') || aktif.has('kiskac-')))
-                        * KISKAC_HIZ * dt, SINIR.kiskac);
-
-  otomatikAdim(now);
-
-  // 2) Servolar hedefe sabit en yüksek hızla gider (Arduino'daki gibi)
-  const adim = SERVO_HIZ * dt;
-  for (const n of ['yaw', 'omuz', 'dirsek']) eklem[n] += Math.max(-adim, Math.min(adim, cozum[n] - eklem[n]));
-  const oncekiKiskac = kiskac;
-  kiskac += Math.max(-adim, Math.min(adim, kiskacHedef - kiskac));
+  // 2) Eklemleri yumuşak şekilde hedefe götür
+  const J = cozum;
+  const k = Math.min(1, dt * 10);
+  for (const n of ['yaw', 'a', 'b']) eklem[n] += (J[n] - eklem[n]) * k;
   R.govde.rotation.set(0, rad(eklem.yaw), 0);
-  R.omuz.rotation.set(0, 0, -rad(eklem.omuz));
-  R.dirsek.rotation.set(0, 0, -rad(eklem.dirsek));
-  R.parmakSol.rotation.set(0, rad(kiskac), 0);
-  R.parmakSag.rotation.set(0, -rad(kiskac), 0);
-  R.kok.updateMatrixWorld(true);
+  R.omuz.rotation.set(0, 0, rad(eklem.a));
+  R.dirsek.rotation.set(0, 0, -rad(eklem.b));
+  R.bilek.rotation.set(0, 0, -rad(eklem.a - eklem.b));
 
-  // 3) Tutma / bırakma: çeneler kapanırken arada küp varsa tutar, açılınca bırakır
-  if (!tutulan && kiskac < 1 && oncekiKiskac >= kiskac && oncekiKiskac > 0) {
+  // 3) Kıskaç
+  if (aktif.has('ac')) kiskacHedef = Math.min(100, kiskacHedef + KISKAC_HIZ * dt);
+  if (aktif.has('kapat')) kiskacHedef = Math.max(0, kiskacHedef - KISKAC_HIZ * dt);
+  const oncekiAciklik = kiskac / 100 * MAKS_ACIKLIK;
+  const adim = KISKAC_HIZ * dt;
+  kiskac += Math.max(-adim, Math.min(adim, kiskacHedef - kiskac));
+  if (tutulan) kiskac = Math.max(kiskac, tutulan.userData.w / MAKS_ACIKLIK * 100);
+  const aciklik = kiskac / 100 * MAKS_ACIKLIK;
+  R.parmakSol.position.set(0, 0, -(aciklik / 2 + 2) * R.birim);
+  R.parmakSag.position.set(0, 0, (aciklik / 2 + 2) * R.birim);
+
+  // 4) Tutma / bırakma
+  if (!tutulan && aciklik < oncekiAciklik) {
+    R.bilek.updateWorldMatrix(true, false);
     for (const o of cisimler) {
       if (o.userData.dusuyor) continue;
-      const p = yerel(o);
-      if (Math.abs(p.x - GX) < 10 && Math.abs(p.y - GZ) < 7 && Math.abs(p.z) < 4) { tut(o); break; }
+      const p = R.bilek.worldToLocal(o.getWorldPosition(v)).divideScalar(R.birim);  // bilek ekseninde, mm
+      if (Math.abs(p.x - G) < 14 && Math.abs(p.y) < 12 && Math.abs(p.z) < 12 && aciklik <= o.userData.w + .5) {
+        tutulan = o;
+        R.bilek.attach(o);
+        o.position.z = 0;
+        break;
+      }
     }
-  } else if (tutulan && kiskac > 3) birak();
+  } else if (tutulan && aciklik > tutulan.userData.w + 3) {
+    scene.attach(tutulan);
+    tutulan.userData.dusuyor = true;
+    tutulan.userData.vy = 0;
+    tutulan = null;
+  }
 
-  // 4) Bırakılan küpler düşer; masaya, karton tabana veya başka küpün üstüne konar
+  // 5) Bırakılan cisimler düşer, masaya veya başka cismin üstüne konar
   for (const o of cisimler) {
     const u = o.userData;
     if (!u.dusuyor) continue;
     u.vy -= 9810 * dt;
     o.position.y += u.vy * dt;
-    let zemin = K.zemin(o.position.x, -o.position.z);
+    let zemin = 0;
     for (const p of cisimler) {
       if (p === o || p === tutulan || p.userData.dusuyor) continue;
       const ust = p.position.y + p.userData.h / 2;
@@ -497,58 +410,45 @@ function guncelle(dt, now) {
     if (o.position.y - u.h / 2 <= zemin) {
       o.position.y = zemin + u.h / 2;
       u.dusuyor = false; u.vy = 0;
+      o.rotation.x = o.rotation.z = 0;
     }
   }
 
-  // 5) İşaretler
+  // 6) İşaretler
   hedefIsaret.position.set(hedef.x, hedef.z, -hedef.y);
-  const uc = R.dirsek.localToWorld(v.set(GX * R.birim, GZ * R.birim, 0)).clone();
+  R.bilek.updateWorldMatrix(true, false);
+  const uc = R.bilek.localToWorld(v.set(G * R.birim, 0, 0));
+  const alanUstunde = Math.abs(uc.x - ZONE.x) < ZONE.s / 2 && Math.abs(uc.z - ZONE.z) < ZONE.s / 2;
+  zone.material.opacity = alanUstunde ? .9 : .55;
+  zone.material.color.setHex(alanUstunde ? 0x3ddc84 : 0x2a9d5c);
   const pos = nisanGeo.attributes.position;
-  const taban = K.zemin(uc.x, -uc.z) + .8;
-  pos.setXYZ(0, uc.x, uc.y, uc.z); pos.setXYZ(1, uc.x, taban, uc.z); pos.needsUpdate = true;
-  nisanNokta.position.set(uc.x, taban, uc.z);
+  pos.setXYZ(0, uc.x, uc.y, uc.z); pos.setXYZ(1, uc.x, .8, uc.z); pos.needsUpdate = true;
+  nisanNokta.position.set(uc.x, .8, uc.z);
 
   arduinoyaGonder(now);
 
-  // 6) Bilgi paneli
-  yerinde = 0;
-  cisimler.forEach(o => {
-    const tamam = yerindeMi(o);
-    yerinde += tamam;
-    const h = hedefler[o.userData.hedef];
-    const doku = tamam ? h.userData.dolu : h.userData.bos;
-    if (h.material.map !== doku) { h.material.map = doku; h.material.needsUpdate = true; }
-  });
+  // 7) Bilgi paneli
+  alanda = cisimler.filter(o => o !== tutulan && !o.userData.dusuyor &&
+    Math.abs(o.position.x - ZONE.x) < ZONE.s / 2 && Math.abs(o.position.z - ZONE.z) < ZONE.s / 2).length;
   if (now - hudT > 100) {
     hudT = now;
-    const s = K.servolar(cozum, kiskacHedef);
+    const s = window.Kinematik.servolar(J, kiskac);
     el('konum').textContent = `X ${hedef.x.toFixed(0)}  Y ${hedef.y.toFixed(0)}  Z ${hedef.z.toFixed(0)} mm`;
-    el('eklemler').textContent = `Eklem: taban ${cozum.yaw.toFixed(0)}°  omuz ${cozum.omuz.toFixed(0)}°  dirsek ${cozum.dirsek.toFixed(0)}°`;
-    el('servolar').textContent = `Servo: ${s[0]} · ${s[1]}/${s[2]} · ${s[3]} · ${s[4]}/${s[5]}`;
-    el('kiskac').textContent = `Kıskaç ${kiskac.toFixed(0)}°${tutulan ? ' — küp tutuluyor' : ''}`;
-    el('skor').textContent = yerinde === cisimler.length
-      ? `Tüm küpler hedefinde! (${yerinde}/${cisimler.length})`
-      : `Hedefindeki küp: ${yerinde} / ${cisimler.length}`;
-    el('skor').classList.toggle('tamam', yerinde === cisimler.length);
-    const otoBtn = el('otomatik');
-    otoBtn.textContent = otomatik ? `Otomatik görev: adım ${otomatik.i + 1}/${otomatik.adimlar.length} (durdur)` : 'Otomatik görev (A2)';
-    otoBtn.classList.toggle('calisiyor', !!otomatik);
-    // küp tutarken hedefe yol tarifi: önce tabanı döndür (yarıçap aynı kalır), sonra ince ayar
+    el('eklemler').textContent = `Servo: taban ${s[0].toFixed(0)}°  omuz ${s[1].toFixed(0)}°  dirsek ${s[2].toFixed(0)}°`;
+    el('kiskac').textContent = `Kıskaç %${kiskac.toFixed(0)} açık${tutulan ? ' — cisim tutuluyor' : ''}`;
+    el('skor').textContent = alanda === cisimler.length
+      ? `Tüm cisimler yeşil alanda! (${alanda}/${cisimler.length})`
+      : `Yeşil bırakma alanında: ${alanda} / ${cisimler.length}`;
+    el('skor').classList.toggle('tamam', alanda === cisimler.length);
+    // cisim tutarken yeşil alana yol tarifi (robot eksenlerinde)
     const ipucu = el('ipucu');
-    if (tutulan && !otomatik) {
-      const k = KUPLER[tutulan.userData.hedef], h = hedefler[tutulan.userData.hedef].userData;
-      const dyaw = k.hedefYaw - cozum.yaw;
-      let metin, ustunde = false;
-      if (Math.abs(dyaw) > 5) metin = `Hedef ${k.harf}: ${dyaw > 0 ? '1 ile tabanı sola' : '2 ile tabanı sağa'} ${Math.abs(dyaw).toFixed(0)}° döndür`;
-      else {
-        const dx = h.x - hedef.x, dy = h.y - hedef.y, pay = HEDEF_BOY / 2 - 5, adimlar = [];
-        if (Math.abs(dx) > pay) adimlar.push(`${dx > 0 ? 'R ile ileri' : 'F ile geri'} ${Math.abs(dx).toFixed(0)} mm`);
-        if (Math.abs(dy) > pay) adimlar.push(`${dy > 0 ? 'A ile sola' : 'D ile sağa'} ${Math.abs(dy).toFixed(0)} mm`);
-        ustunde = !adimlar.length;
-        metin = ustunde ? `${k.harf} hedefinin üstündesin: S ile indir, O / Boşluk ile bırak` : `Hedef ${k.harf}: ` + adimlar.join(', ');
-      }
-      ipucu.textContent = metin;
-      ipucu.classList.toggle('ustunde', ustunde);
+    if (tutulan) {
+      const dx = ZONE.x - hedef.x, dy = -ZONE.z - hedef.y, pay = ZONE.s / 2 - 8;
+      const adimlar = [];
+      if (Math.abs(dx) > pay) adimlar.push(`${dx > 0 ? 'R ile ileri' : 'F ile geri'} ${Math.abs(dx).toFixed(0)} mm`);
+      if (Math.abs(dy) > pay) adimlar.push(`${dy > 0 ? 'A ile sola' : 'D ile sağa'} ${Math.abs(dy).toFixed(0)} mm`);
+      ipucu.textContent = adimlar.length ? 'Yeşil alana: ' + adimlar.join(', ') : 'Alanın üstündesin: S ile indir, O / Boşluk ile bırak';
+      ipucu.classList.toggle('ustunde', !adimlar.length);
     } else { ipucu.textContent = ''; ipucu.classList.remove('ustunde'); }
   }
 }
@@ -569,15 +469,14 @@ addEventListener('resize', () => {
 // Otomatik testler için durum okuma arayüzü (normal kullanımı etkilemez)
 window.sim = {
   durum: () => ({
-    model: modelDurumu, cozum: { ...cozum }, hedef: { ...hedef }, hiz: { ...hiz }, eklem: { ...eklem },
-    kiskac, kiskacHedef, tutulan: tutulan ? tutulan.name : null, yerinde, toplam: cisimler.length,
-    otomatik: otomatik ? { adim: otomatik.i, toplam: otomatik.adimlar.length } : null,
+    model: modelDurumu, ikIter: cozum.iter, cozum: { ...cozum }, hedef: { ...hedef }, hiz: { ...hiz }, eklem: { ...eklem }, kiskac,
+    tutulan: tutulan ? tutulan.name : null, alanda, toplam: cisimler.length,
     arduinoMesaji: arduinoMesaji(),
-    kiskacMerkezi: (() => { R.kok.updateMatrixWorld(true); const u = R.dirsek.localToWorld(new THREE.Vector3(GX * R.birim, GZ * R.birim, 0)); return { x: u.x, y: -u.z, z: u.y }; })(),
+    kiskacMerkezi: (() => { R.bilek.updateWorldMatrix(true, false); const u = R.bilek.localToWorld(new THREE.Vector3(G * R.birim, 0, 0)); return { x: u.x, y: -u.z, z: u.y }; })(),
     cisimler: cisimler.map(o => { const p = o.getWorldPosition(new THREE.Vector3());
-      return { ad: o.name, x: p.x, y: -p.z, z: p.y, w: o.userData.w, h: o.userData.h, dusuyor: o.userData.dusuyor, hedef: KUPLER[o.userData.hedef].harf, yerinde: yerindeMi(o) }; }),
+      return { ad: o.name, x: p.x, y: -p.z, z: p.y, w: o.userData.w, h: o.userData.h, dusuyor: o.userData.dusuyor }; }),
   }),
-  hedefler: KUPLER.map(k => ({ harf: k.harf, ...kutupsal(k.hedefYaw) })),
+  ZONE: { x: ZONE.x, y: -ZONE.z, s: ZONE.s },
 };
 </script>
 </body>

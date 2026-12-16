@@ -1,10 +1,9 @@
-# Karton Robot Kol — 3D Simülasyon + Arduino
+# 4 DOF Robot Kol — Simülasyon + Arduino
 
-Repodaki karton / dondurma çubuğu robot kolun ([ana README](../README.md), `src/main.cpp`) tarayıcıda çalışan 3D simülasyonu:
+Klavyeyle yönetilen 4 eksenli (taban, omuz, dirsek, kıskaç) bir robot kol projesi:
 
-- **3D simülasyon**: Blender'da modellenmiş kol (karton taban, çift çubuk üst kol, 6 adet SG90), masada 3 küp (kırmızı, yeşil, mavi) ve hedefleri (A, B, C). Ölçüler, eklem sınırları ve servo açıları `src/main.cpp` ile aynı.
-- **Kontrol**: Kıskaç ucunu klavyeyle kartezyen eksenlerde sürme (ters kinematik), breadboard'daki butonlarla aynı işi yapan eklem butonları ve `main.cpp`'deki otomatik görevin aynısı.
-- **Arduino kodu** (`robot_kol/robot_kol.ino`): Gerçek kolu Seri Monitör'den klavyeyle ya da doğrudan simülasyondan USB ile yönetir. Pinler `main.cpp` ile aynı.
+- **3D simülasyon** (tarayıcıda): Blender'da tasarlanmış robot, masada küçük cisimler. Cisimleri alıp yeşil alana taşıyabilirsiniz.
+- **Arduino kodu**: Gerçek kolu Seri Monitör'den klavyeyle ya da doğrudan simülasyondan USB ile yönetir.
 - **Otomatik testler**: Kinematik, Arduino kodu, 3D model ve tarayıcıda uçtan uca kullanım testleri.
 
 ![Simülasyon](testler/ekran_goruntusu.png)
@@ -13,7 +12,7 @@ Repodaki karton / dondurma çubuğu robot kolun ([ana README](../README.md), `sr
 
 ## İçindekiler
 1. [Neler var](#neler-var)
-2. [Gerekenler](#gerekenler)
+2. [İndirme ve gereksinimler](#indirme-ve-gereksinimler)
 3. [Simülasyonu kullanma](#simülasyonu-kullanma)
 4. [Arduino kurulumu](#arduino-kurulumu)
 5. [Simülasyon ile Arduino'yu bağlama](#simülasyon-ile-arduinoyu-bağlama)
@@ -21,6 +20,7 @@ Repodaki karton / dondurma çubuğu robot kolun ([ana README](../README.md), `sr
 7. [Robot modelini değiştirme (Blender)](#robot-modelini-değiştirme-blender)
 8. [Teknik ayrıntılar](#teknik-ayrıntılar)
 9. [Sorun giderme](#sorun-giderme)
+10. [Proje geçmişi: ne yaptık](#proje-geçmişi-ne-yaptık)
 
 ---
 
@@ -29,13 +29,13 @@ Repodaki karton / dondurma çubuğu robot kolun ([ana README](../README.md), `sr
 ```
 simulasyon/
 ├── simulasyon.html          3D simülasyon (çift tıklayıp açılır)
-├── kinematik.js             Düz/ters kinematik (main.cpp ile aynı formüller + dönme matrisleri)
+├── kinematik.js             Ters/düz kinematik (analitik + DH matris/Jacobian)
 ├── robot_model.js           Blender modeli, HTML'e gömülü hali (otomatik üretilir)
 ├── robot_kol.glb            Blender'dan dışa aktarılan 3D model
 ├── robot_kol/
-│   └── robot_kol.ino        Simülasyonla / Seri Monitör'le çalışan Arduino kodu
+│   └── robot_kol.ino        Arduino kodu
 ├── blender/
-│   ├── robot_tasarim.py     Kolu Blender'da sıfırdan modelleyen betik
+│   ├── robot_tasarim.py     Robotu Blender'da sıfırdan modelleyen betik
 │   ├── robot_kol.blend      Blender dosyası
 │   └── onizleme.png         Blender render önizlemesi
 ├── araclar/
@@ -49,21 +49,26 @@ simulasyon/
 
 **Özellikler**
 - Kıskaç ucu kartezyen eksenlerde hareket eder (yukarı/aşağı, sol/sağ, ileri/geri). Eklem açılarını ters kinematik hesaplar.
-- Eklem butonları breadboard'daki 8 butonla aynı işi yapar: basılı tutulan eklem `main.cpp`'deki hızla döner.
-- **Otomatik görev** `main.cpp`'deki adımların aynısıdır: üç küpü sırayla alıp kendi hedeflerine (A, B, C) taşır, sonra açılış pozuna döner.
-- Servolar Arduino'daki gibi en fazla 100°/s döner; hareket yumuşaktır, ani sıçrama yapmaz.
-- Küpler tutulabilir, taşınabilir, bırakılınca düşer ve üst üste konabilir. Doğru hedefe konan küpün hedefinde ✓ işareti çıkar.
-- Küp tutarken panel hedefe nasıl gidileceğini tarif eder (önce tabanı döndür, sonra ince ayar).
-- Simülasyon Chrome/Edge üzerinden USB ile Arduino'ya bağlanır ve eklem açılarını gerçek kola gönderir.
+- Kıskaç her zaman yatay kalır (MeArm tipi kollardaki gibi).
+- Hareket ivmeli ve yumuşaktır, ani sıçrama yapmaz.
+- 7 küçük cisim (küp, silindir, top) tutulabilir, taşınabilir, bırakılınca düşer ve üst üste konabilir.
+- Masada yön okları vardır. Cisim tutarken panel yeşil alana nasıl gidileceğini tarif eder.
+- Simülasyon, Chrome/Edge üzerinden USB ile Arduino'ya bağlanır ve hareketleri gerçek kola gönderir.
 
 ---
 
-## Gerekenler
+## İndirme ve gereksinimler
+
+### Projeyi edinme
+Simülasyon tek bir klasörden oluşur. Başka bir bilgisayara taşımak için `simulasyon` klasörünü olduğu gibi kopyalayın ya da zip'leyin. `testler/node_modules` klasörünü kopyalamanıza gerek yok; test kurulumunda yeniden indirilir.
+
+### Gerekenler
 
 | Ne için | Gereken | İndirme |
 |---|---|---|
 | Simülasyon | **Google Chrome** veya **Microsoft Edge** + internet bağlantısı (3D kütüphanesi internetten yüklenir) | https://www.google.com/chrome |
 | Arduino | **Arduino IDE** (2.x) | https://www.arduino.cc/en/software |
+| Arduino klon kartı (CH340 çipli) | CH340 sürücüsü (macOS'un yeni sürümlerinde genelde gerekmez) | Kart satıcısının sayfası |
 | Testler (isteğe bağlı) | **Node.js** 20 veya üstü, macOS'ta `clang++` (Xcode komut satırı araçları) | https://nodejs.org |
 | Modeli değiştirmek (isteğe bağlı) | **Blender** 4.1 veya üstü | https://www.blender.org/download |
 
@@ -75,7 +80,7 @@ simulasyon/
 
 `simulasyon.html` dosyasına çift tıklayın (veya Chrome'a sürükleyin). Kurulum gerekmez.
 
-### Kıskaç ucunu sürme (kartezyen)
+### Tuşlar
 
 | Tuş | Görev |
 |---|---|
@@ -83,56 +88,61 @@ simulasyon/
 | `A` / `D` (veya `←` / `→`) | Sola / Sağa |
 | `R` / `F` (veya `↑` / `↓`) | İleri / Geri |
 | `O` / `K` | Kıskaç aç / kapat (basılı tutun) |
-| `Boşluk` | Kıskacı aç (30°) / kapat |
-| `T` | Otomatik görevi başlat / durdur |
-| `V` | Sıfırla (açılış pozu: üst kol dik, ön kol yatay, kıskaç kapalı) |
-| `N` | Küpleri başlangıç yerlerine diz |
+| `Boşluk` | Kıskacı tamamen aç/kapat |
+| `V` | Sıfırla (ev konumu) |
+| `N` | Cisimleri yeniden diz |
 | Fare | Sol tık sürükle: kamerayı döndür, tekerlek: yakınlaştır, sağ tık: kaydır |
 
-### Eklem butonları (breadboard'daki gibi)
-
-| Tuş | Ekran butonu | Gerçek koldaki buton |
-|---|---|---|
-| `1` / `2` | Taban sol / sağ | pin 2 / pin 4 |
-| `3` / `4` | Omuz ileri / geri | pin 7 / pin 8 |
-| `5` / `6` | Dirsek aşağı / yukarı | pin 12 / pin 13 |
-| `7` / `8` | Gripper aç / kapat | A0 / A1 |
-| `T` | Otomatik görev | A2 |
-
-Herhangi bir hareket tuşuna basmak otomatik görevi durdurur (`main.cpp`'deki gibi).
+Aynı komutlar paneldeki **ekran tuşlarıyla** da verilebilir.
 
 > **Yönler robota göredir, ekrana göre değil.** Kamerayı döndürdüğünüzde masadaki "İleri (R)", "Sol (A)" gibi yazılı oklara bakın.
 
-### Bir küpü hedefine taşıma
-1. Kıskacı açıp (`Boşluk`) küpün üstüne gidin. Kırmızı nişan noktası kıskacın masadaki izdüşümünü gösterir.
-2. `S` ile küpün ortasına kadar inin, `Boşluk` ile kapatın. Panelde "küp tutuluyor" yazar.
-3. `W` ile kaldırın. Paneldeki **yol tarifini** izleyin, örneğin "Hedef A: 1 ile tabanı sola 125° döndür". Tabanı döndürmek kıskacın yüksekliğini ve uzaklığını değiştirmez, bu yüzden en güvenli yol budur.
-4. "A hedefinin üstündesin" yazınca `S` ile indirip `Boşluk` ile bırakın. Hedefte ✓ çıkar.
+### Bir cismi yeşil alana taşıma
+1. Kıskacı açık tutarak (`O` veya `Boşluk`) cismin üstüne gidin. Kırmızı nişan noktası kıskacın masadaki izdüşümünü gösterir.
+2. `S` ile cismin ortasına kadar inin, `Boşluk` ile kapatın. Panelde "cisim tutuluyor" yazar.
+3. `W` ile kaldırın. Paneldeki **yol tarifini** izleyin, örneğin "Yeşil alana: F ile geri 117 mm, A ile sola 72 mm".
+4. "Alanın üstündesin" yazınca ve alan parlayınca `S` ile indirip `Boşluk` ile bırakın.
 
-> Kol kısa olduğu için (tutma noktası en fazla ~175 mm uzağa gider) karton tabanın üstüne ve gövdenin hemen yanına uzanamaz. Bir yandan öbür yana taşırken düz çekmek yerine tabanı döndürün.
+> Robotun gövdesine çok yakın (kıskaç ucu 90 mm'den yakın) bir bölgeye kol uzanamaz. Bir yandan öbür yana taşırken düz çekmek yerine önce biraz ileri gidin.
 
 ---
 
 ## Arduino kurulumu
 
-### Bağlantılar (Arduino Uno) — `src/main.cpp` ile aynı
+### Bağlantılar (Arduino Uno / Nano)
+
+![Arduino ve breadboard bağlantısı](../gorseller/arduino_breadboard_baglanti.jpg)
+
+Fotoğrafta turuncu sinyal kabloları D3, D5, D6 ve D9'dan breadboard'a gider; Arduino GND (mavi) (−) hattına, 5V (kırmızı) (+) hattına bağlı. Servolar takıldığında aşağıdaki gibi harici 5V kaynak önerilir.
 
 | Arduino | Bağlantı |
 |---|---|
-| **D3** | Taban servosu sinyal |
-| **D5**, **D6** | Omuz servoları sinyal (ikinci servo ters döner) |
-| **D9** | Dirsek servosu sinyal |
-| **D10**, **D11** | Kıskaç servoları sinyal (iki çene, ters) |
+| **D3** | Taban servosu sinyal (turuncu/sarı) |
+| **D5** | Omuz servosu sinyal |
+| **D6** | Dirsek servosu sinyal |
+| **D9** | Kıskaç servosu sinyal |
 | **GND** | Breadboard (−) hattı, harici güç kaynağının (−) ucuyla **ortak** |
 
-Butonlar bu kodda kullanılmaz; takılı kalabilirler. Güç bağlantısı için ana README'deki "Güç rayları" bölümüne bakın. 6 servo birlikte çok akım çektiği için harici 5V (en az 2A) kaynak önerilir.
+Servoların kırmızı (+) uçları **harici 5V kaynağa** (en az 2A), kahverengi/siyah uçları (−) hatta bağlanır.
+
+```
+ Harici 5V (+) ──────── breadboard (+) ──── servo kırmızı uçları
+ Harici 5V (−) ──┬───── breadboard (−) ──── servo kahverengi uçları
+ Arduino GND ────┘
+ Arduino D3 / D5 / D6 / D9 ──── taban / omuz / dirsek / kıskaç sinyali
+ Arduino USB ──── bilgisayar
+```
+
+- **Servoları Arduino'nun 5V pininden beslemeyin.** Arduino reset atar veya zarar görebilir.
+- Harici kaynağın +5V'unu Arduino'nun 5V pinine bağlamayın; aradaki tek ortak bağlantı GND olmalı.
+- İsteğe bağlı: (+) ve (−) hatları arasına 470–1000 µF elektrolitik kondansatör takın (uzun bacak +). Servolar titrerse veya Arduino reset atarsa yardımcı olur.
+- Kod SG90 / MG90S boyutunda küçük servolar için ayarlıdır.
+- **Servolar takılı olmadan da** kod çalışır ve Seri Monitör'den test edilebilir.
 
 ### Kodu yükleme
-1. Arduino IDE'de `simulasyon/robot_kol/robot_kol.ino` dosyasını açın.
-2. **Araçlar → Kart** menüsünden kartınızı, **Araçlar → Port** menüsünden portu seçin.
-3. **Yükle** (→) düğmesine basın.
-
-> Butonlu ve otomatik görevli ana kod `src/main.cpp`'dir. Simülasyondan kontrol için bu dosyayı, butonlarla kullanmak için ana kodu yükleyin.
+1. Arduino IDE'de `robot_kol/robot_kol.ino` dosyasını açın.
+2. **Araçlar → Kart** menüsünden kartınızı (örneğin Arduino Uno / Nano), **Araçlar → Port** menüsünden portu seçin. CH340 klon kartlarda port `wchusbserial…` veya `usbserial…` diye görünür.
+3. **Yükle** (→) düğmesine basın ve "Done uploading" yazısını bekleyin.
 
 ### Seri Monitör'den klavyeyle yönetme
 Seri Monitör'ü açın. Hız **9600 baud**, satır sonu **Yeni satır** olsun. Harfi yazıp Enter'a basın:
@@ -142,16 +152,23 @@ Seri Monitör'ü açın. Hız **9600 baud**, satır sonu **Yeni satır** olsun. 
 | `w` / `s` | Yukarı / aşağı 5 mm |
 | `a` / `d` | Sola / sağa 5 mm |
 | `r` / `f` | İleri / geri 5 mm |
-| `o` / `k` | Kıskaç 5° aç / kapat |
-| `v` | Sıfırla (açılış pozu) |
+| `o` / `k` | Kıskaç %10 aç / kapat |
+| `v` | Sıfırla (ev konumu) |
 | `?` | Durumu yazdır |
 
 Birden fazla harf yazılabilir: `rrrr` ile kol 4 adım ileri gider. Örnek çıktı:
 ```
-Karton robot kol hazir.
+4 DOF Robot Kol hazir.
 w/s yukari-asagi, a/d sol-sag, r/f ileri-geri, o/k kiskac, v sifirla, ? durum
-Konum X=115 Y=0 Z=143 | Eklem 0,0,0 | Kiskac 0 | Servo: 90,90,90,90
+Konum X=150 Y=0 Z=110 | Kiskac %100 | Servo: 90,90,132,90
 ```
+
+### Kalibrasyon (servolar takılınca)
+1. Kolu monte etmeden servoları takın ve `v` ile ev konumuna getirin (servo açıları 90°, 90°, 132°, 90°).
+2. Servo kollarını ve kol parçalarını bu açılarda takın.
+3. Bir eklem ters dönüyorsa `robot_kol.ino` başındaki `..._YON` değerini `-1` yapın (gerekirse `..._OFSET` değerini de ayarlayın) ve kodu yeniden yükleyin.
+4. Kıskaç tam açılıp kapanmıyorsa `KISKAC_KAPALI` / `KISKAC_ACIK` açılarını değiştirin.
+5. Kolunuzun ölçüleri farklıysa (`H`, `L1`, `L2`, `G`) hem `robot_kol.ino` hem `kinematik.js` içinde aynı şekilde değiştirin.
 
 ---
 
@@ -160,15 +177,15 @@ Konum X=115 Y=0 Z=143 | Eklem 0,0,0 | Kiskac 0 | Servo: 90,90,90,90
 1. Arduino IDE'yi **tamamen kapatın** (⌘Q). Seri Monitör açıkken port başka bir programa verilmez.
 2. `simulasyon.html` dosyasını **Chrome** ile açın.
 3. **"Arduino'ya bağlan (USB)"** düğmesine basın ve listeden Arduino'nun portunu seçin.
-4. Düğme yeşile döner. Simülasyondaki her hareket (klavye, eklem butonları, otomatik görev) Arduino'ya `J taban,omuz,dirsek,kıskaç` biçiminde gönderilir (örneğin `J-40,62,-2,30`).
+4. Düğme yeşile döner. Simülasyondaki her hareket Arduino'ya `P x,y,z,kıskaç` biçiminde gönderilir (örneğin `P150,0,110,100`). Arduino'nun RX ışığı yanıp söner.
 
-Veri tek yönlüdür: **simülasyon → Arduino → servolar**.
+Veri tek yönlüdür: **simülasyon → Arduino → servolar**. Seri Monitör'den yazılan komutlar simülasyonda görünmez.
 
 ---
 
 ## Testler
 
-`simulasyon` klasöründe ilk kez çalıştırırken:
+Proje klasöründe ilk kez çalıştırırken:
 ```bash
 cd testler
 npm install
@@ -176,22 +193,19 @@ npx playwright install chromium     # testler için başsız Chromium (~100 MB)
 npm test
 ```
 
-**Birim testleri (20 adet):**
-- Ölçüler, eklem sınırları ve pinler `src/main.cpp` dosyasından okunup karşılaştırılıyor.
-- Düz kinematik `main.cpp`'deki formülle ve dönme matrisleriyle (Rz·Ry·Ry) aynı sonucu veriyor.
-- Ters kinematik → düz kinematik aynı noktayı veriyor (0.01 mm); açılar hep sınırlar içinde.
-- Görevdeki tüm küplere ve hedeflere uzanılabiliyor; ulaşılamaz noktalar (masa, karton taban, robotun arkası) reddediliyor.
-- 2 mm adımlarla gezerken eklemler sıçramıyor.
-- Arduino kodu bilgisayarda uyarısız derleniyor ve simülasyonla aynı açıları hesaplıyor. Pinler, açılış pozu, tuş komutları, kıskaç, sıfırlama, sınır uyarısı, `J` ve `P` komutları doğru çalışıyor; bozuk komutlar yok sayılıyor.
+**Birim testleri (21 adet):**
+- Ters kinematik → düz kinematik aynı noktayı veriyor (0.01 mm).
+- Masadaki tüm cisimlere ve yeşil alana uzanılabiliyor; ulaşılamaz noktalar reddediliyor.
+- DH matris yöntemi analitik çözümle tüm çalışma alanında aynı sonucu veriyor; önceki çözümden başlayınca en fazla 3 iterasyonda sonuca ulaşıyor.
+- Arduino kodu bilgisayarda uyarısız derleniyor ve simülasyonla aynı açıları hesaplıyor. Tüm tuş komutları, sıfırlama, sınır uyarısı ve `P` komutu doğru çalışıyor; bozuk komutlar yok sayılıyor.
 - Blender modelinin eklem hiyerarşisi ve ölçüleri kinematikle uyumlu.
 
-**Tarayıcı testleri (13 adet)** gerçek Chromium'da çalışır:
+**Tarayıcı testleri (11 adet)** gerçek Chromium'da çalışır:
 - Sayfa hatasız açılıyor ve Blender modeli yükleniyor.
 - 3D modeldeki kıskaç, hesaplanan noktayla örtüşüyor.
-- Her tuş doğru eksende hareket ettiriyor, hareket yumuşak.
-- Eklem tuşları ve ekran butonları çalışıyor.
-- Kırmızı küp klavyeyle alınıp sadece paneldeki yol tarifi izlenerek A hedefine bırakılıyor.
-- Otomatik görev üç küpü de hedefine taşıyor; elle müdahale görevi durduruyor.
+- Her tuş doğru eksende hareket ettiriyor ve hareket yumuşak.
+- Robot klavyeyle sürülüp bir cisim yeşil alana taşınıyor. Bu sırada sadece paneldeki yol tarifi takip ediliyor.
+- Ekran tuşları çalışıyor.
 - Test sonunda `testler/ekran_goruntusu.png` kaydediliyor.
 
 Sadece birim testleri için: `node --test testler/birim.test.mjs`
@@ -200,7 +214,7 @@ Sadece birim testleri için: `node --test testler/birim.test.mjs`
 
 ## Robot modelini değiştirme (Blender)
 
-Kol `blender/robot_tasarim.py` betiğiyle Python'dan modellenir. Parça boyutlarını ve renkleri bu dosyada değiştirebilirsiniz. Sonra `simulasyon` klasöründe:
+Robot, `blender/robot_tasarim.py` betiğiyle Python'dan modellenir. Parça boyutlarını, renkleri ve detayları bu dosyada değiştirebilirsiniz. Sonra proje klasöründe şunları çalıştırın:
 
 ```bash
 # 1) Modeli oluştur: robot_kol.glb, blender/robot_kol.blend ve blender/onizleme.png
@@ -210,49 +224,42 @@ Kol `blender/robot_tasarim.py` betiğiyle Python'dan modellenir. Parça boyutlar
 node araclar/model_gom.mjs
 ```
 
-Eklem nesneleri şu isimlerde olmalıdır: `Govde`, `Omuz`, `Dirsek`, `ParmakSol`, `ParmakSag`. Her nesnenin orijini kendi dönme ekseninde, model açılış pozunda (üst kol dik, ön kol yatay, kıskaç kapalı) olmalıdır. Model yüklenemezse simülasyon basit bir yedek kol gösterir.
+Modelin eklem nesneleri belirli isimlerle olmalıdır: `Govde`, `Omuz`, `Dirsek`, `Bilek`, `ParmakSol`, `ParmakSag`. Her nesnenin orijini kendi dönme ekseninde, model dinlenme pozunda (kol düz ve yatay) olmalıdır. Model yüklenemezse simülasyon otomatik olarak basit bir yedek robot gösterir.
 
 ---
 
 ## Teknik ayrıntılar
 
-### Ölçüler (mm) — `src/main.cpp` ile aynı
+### Ölçüler (mm)
 | | Değer | Açıklama |
 |---|---|---|
-| `H` | 71 | Masadan omuz eksenine (`PIVOT_H`) |
-| `L1` | 60 | Omuz → dirsek (üst kol) |
-| `GX` | 115 | Tutma noktası, ön kol boyunca (`GRIP_X`) |
-| `GZ` | 11.5 | Tutma noktası, ön kol düzleminin üstünde (`GRIP_Z`) |
-| Açılış pozu | X 115, Y 0, Z 142.5 | Tüm eklemler 0°, servolar 90° |
-| Küpler | 10 mm, r = 120 | Kırmızı −70° → A 55°, yeşil −40° → B 85°, mavi −10° → C 25° |
+| `H` | 70 | Masadan omuz eksenine |
+| `L1` | 120 | Omuz → dirsek |
+| `L2` | 120 | Dirsek → bilek |
+| `G` | 60 | Bilek → kıskaç merkezi |
+| Ev konumu | X 150, Y 0, Z 110 | |
 
 Koordinatlar robota göredir: **X ileri, Y sol, Z yukarı**.
 
-### Eklemler
-| Eklem | Eksen | Sınır | 0° | + yön | Servo |
-|---|---|---|---|---|---|
-| Taban | Rz | −90 … 90 | ileri | sola | pin 3 |
-| Omuz | Ry | −60 … 80 | üst kol dik | öne | pin 5 + 6 (ters) |
-| Dirsek | Ry | −80 … 80 | ön kol yatay | aşağı | pin 9 |
-| Kıskaç | Rz | 0 … 60 | kapalı | açık | pin 10 + 11 (ters) |
+### Ters kinematik
+- **Arduino:** analitik çözüm (kosinüs teoremi). Hızlıdır, Uno'da sorunsuz çalışır.
+- **Simülasyon:** DH tablosu + Jacobian (sönümlü en küçük kareler). Her karede bir önceki çözümden başladığı için yaklaşık 2 iterasyonda sonuca ulaşır. Testler iki yöntemin aynı sonucu verdiğini doğrular.
 
-Servo açısı = 90 + eklem açısı; ikiz servo = 180 − servo açısı (`main.cpp`'deki gibi).
+| Eklem | θ | d | a | α |
+|---|---|---|---|---|
+| 1 Taban | yaw | H | 0 | 90° |
+| 2 Omuz | a | 0 | L1 | 0 |
+| 3 Dirsek | −b | 0 | L2 | 0 |
+| 4 Bilek | −(θ2+θ3) | 0 | G | 0 |
 
-### Kinematik
-Düz kinematik (`main.cpp` `gripPlanar`):
-```
-r = L1·sin(omuz) + GX·cos(omuz+dirsek) + GZ·sin(omuz+dirsek)
-z = H + L1·cos(omuz) − GX·sin(omuz+dirsek) + GZ·cos(omuz+dirsek)
-x = r·cos(taban),  y = r·sin(taban)
-```
-Aynı sonuç dönme matrisleriyle: `T = Rz(taban) · Öteleme(0,0,H) · Ry(omuz) · Öteleme(0,0,L1) · Ry(dirsek)`, tutma noktası `T · (GX, 0, GZ)`.
+Kıskacın her zaman yatay kalmasını θ4 = −(θ2+θ3) kısıtı sağlar.
 
-Ters kinematik analitiktir: tutma noktası dirsekten `√(GX² + GZ²)` uzakta olduğu için kol iki parçalı düzlemsel kol gibi çözülür (kosinüs teoremi). İki çözüm (dirsek yukarı / aşağı) varsa önceki açılara yakın olanı seçilir; böylece kol bir çözümden ötekine sıçramaz. `main.cpp` aynı hedefleri ızgara aramasıyla bulur; testler iki yöntemin aynı noktaya gittiğini doğrular.
+### Servo açıları
+`servo = OFSET + YON × eklem açısı`. Varsayılanlar: taban = 90 + yaw, omuz = a, dirsek = b, kıskaç = 30° (kapalı) … 90° (açık). Arduino servoları her 15 ms'de en fazla 1.5° hareket ettirir; böylece hareket yumuşak olur ve ani akım çekişi azalır.
 
 ### Seri protokol (9600 baud)
 - Tek harf komutlar: `w s a d r f o k v ?`
-- Simülasyondan gelen satır: `J<taban>,<omuz>,<dirsek>,<kıskaç>\n` (tam sayı, derece). Sınır dışı veya bozuk satırlar yok sayılır.
-- Kartezyen satır da kabul edilir: `P<x>,<y>,<z>,<kıskaç>\n` (mm ve derece).
+- Simülasyondan gelen satır: `P<x>,<y>,<z>,<kıskaç%>\n` (tam sayı, mm ve %). Ulaşılamaz veya bozuk satırlar yok sayılır.
 
 ---
 
@@ -260,11 +267,24 @@ Ters kinematik analitiktir: tutma noktası dirsekten `√(GX² + GZ²)` uzakta o
 
 | Belirti | Çözüm |
 |---|---|
-| Seri Monitör'de `⸮⸮⸮` gibi anlamsız karakterler | Hızı **9600 baud** yapın, RESET'e basın. |
+| Seri Monitör'de `⸮⸮⸮` gibi anlamsız karakterler | Hızı **9600 baud** yapın, ekranı temizleyin (çöp kutusu), RESET'e basın. |
+| Yazı yarıda kesiliyor | Seri Monitör'ü kapatıp açın veya RESET'e basın. Arduino yeniden başlarken monitör yazıyı yarıda yakalayabiliyor. |
 | Simülasyon "Bağlanamadı" diyor / port listede yok | Arduino IDE'yi tamamen kapatın (Seri Monitör portu tutar). USB kablosunun veri kablosu olduğundan emin olun. |
 | "Bu tarayıcı Web Serial desteklemiyor" | Chrome veya Edge kullanın. |
-| Kol bir yönde ilerlemiyor | Çalışma alanının sınırına gelmişsiniz (Seri Monitör'de "Ulasilamaz konum" yazar). Gövdeye çok yakın, tabanın üstü veya çok uzak bölgeler erişilemez. |
-| Servolar titriyor / Arduino reset atıyor | Harici güç kaynağı en az 2A olsun, GND'ler ortak olsun. |
-| Bir eklem ters dönüyor | Servo kolunu söküp açılış pozunda (servo 90°) yeniden takın; gerekirse `robot_kol.ino` ve `main.cpp`'de o eklemin yönünü değiştirin. |
-| Simülasyonda kol basit kutulardan oluşuyor | Blender modeli yüklenememiş. `robot_model.js` dosyasının `simulasyon.html` ile aynı klasörde olduğundan emin olun. |
+| Kol bir yönde ilerlemiyor | Çalışma alanının sınırına gelmişsiniz (Seri Monitör'de "Ulasilamaz konum" yazar). Gövdeye çok yakın veya çok uzak bölgeler erişilemez. |
+| Servolar titriyor / Arduino reset atıyor | Harici güç kaynağı en az 2A olsun, GND'ler ortak olsun. Kondansatör ekleyin. |
+| Bir eklem ters dönüyor | `robot_kol.ino` içinde o eklemin `_YON` değerini `-1` yapın. |
+| Simülasyonda robot basit kutulardan oluşuyor | Blender modeli yüklenememiş. `robot_model.js` dosyasının `simulasyon.html` ile aynı klasörde olduğundan emin olun. |
 | Simülasyon boş/siyah | İnternet bağlantısını kontrol edin (3D kütüphanesi CDN'den yüklenir). |
+
+---
+
+## Proje geçmişi: ne yaptık
+
+1. **İlk sürüm:** Three.js ile 4 DOF kol simülasyonu, küçük cisimler, tutma/bırakma, yeşil bırakma alanı. Analitik ters kinematik içeren Arduino kodu. Seri Monitör ve Web Serial ile klavye kontrolü.
+2. **Blender tasarımı:** Robot Blender 5.2'de Python betiğiyle modellendi: yuvarlatılmış kenarlar, yumuşak gölgelendirme, servo kutuları, lastik pedli parmaklar. GLB olarak dışa aktarıldı ve simülasyona gömüldü. Simülasyona ortam yansımaları, ton eşleme ve ivmeli hareket eklendi.
+3. **Testler:** Arduino kodu sahte `Arduino.h` / `Servo.h` ile bilgisayarda derlenip test edildi; Playwright ile tarayıcı testleri yazıldı. Testler açılışta servoların 1° seğirmesine yol açan bir yuvarlama hatasını buldu, düzeltildi.
+4. **Matris tabanlı ters kinematik (DH + Jacobian)** eklendi. İlk haliyle 8287 noktada çözüm bulamıyordu ve 77 noktada kolu geriye yatırıyordu. Adım sınırlama, açı sarma ve doğru başlangıç değeriyle düzeltildi; artık analitik çözümle tüm çalışma alanında eşleşiyor.
+5. **Tuşlar yeniden düzenlendi:** W/S yukarı-aşağı, A/D sol-sağ, R/F ileri-geri, V sıfırla.
+6. **Gerçek kart:** CH340 klon kartta 115200 baud'da yazılar bozulduğu için hız 9600'e düşürüldü. Kart üzerinde tüm komutlar doğrulandı.
+7. **Kullanım kolaylığı:** Masaya yön okları, cisim tutarken yeşil alana yol tarifi ve alan üstündeyken parlama eklendi.

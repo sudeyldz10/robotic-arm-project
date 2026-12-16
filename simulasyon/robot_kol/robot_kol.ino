@@ -1,156 +1,118 @@
 /*
-  Karton robot kol (Arduino Uno, 6x SG90) - Seri port / simülasyon ile kontrol
-  Donanım ve açılar ana kodla (src/main.cpp) aynı:
-    Taban   pin 3          servo = 90 + taban açısı
-    Omuz    pin 5 + pin 6  (ikinci servo ters: 180 - açı)
-    Dirsek  pin 9
-    Kıskaç  pin 10 + pin 11 (iki çene, ters)
+  4 DOF Robot Kol - Klavye ile kontrol (Seri Port)
+  Eklemler: taban (dönme), omuz, dirsek, kıskaç
 
   KOMUTLAR (Seri Monitör, 9600 baud):
-    w = yukarı    s = aşağı      (5 mm)
+    w = yukarı    s = aşağı
     a = sola      d = sağa
     r = ileri     f = geri
-    o = kıskaç aç k = kıskaç kapat (5 derece)
-    v = sıfırla (açılış pozu: üst kol dik, ön kol yatay)
+    o = kıskaç aç k = kıskaç kapat
+    v = sıfırla (ev konumu)
     ? = durumu yazdır
   Birden fazla harf yazılabilir, örn. "rrrr" = 4 adım ileri.
 
-  Simülasyondan gelen satırlar:
-    J taban,omuz,dirsek,kiskac   eklem açıları (derece), örn. "J-40,62,-2,30"
-    P x,y,z,kiskac               tutma noktası (mm) + kıskaç (derece), örn. "P115,0,143,0"
+  Simülasyondan gelen komut:  P x,y,z,kiskac   (mm ve % açıklık, örn. "P150,0,110,100")
 
-  Bağlantı: Servoları ayrı bir 5V (en az 2A) kaynaktan besleyin, GND'ler ortak olsun.
+  Bağlantı: Servoları Arduino'nun 5V pininden DEĞİL, ayrı bir 5V (en az 2A) kaynaktan besleyin.
+            Kaynağın GND'sini Arduino GND'sine bağlayın.
 */
 
 #include <Servo.h>
 
-// ---- Pinler (src/main.cpp ile aynı) ----
-const byte PIN_TABAN = 3;
-const byte PIN_OMUZ = 5, PIN_OMUZ2 = 6;
-const byte PIN_DIRSEK = 9;
-const byte PIN_KISKAC = 10, PIN_KISKAC2 = 11;
+// ---- Pinler ----
+const byte PIN_TABAN  = 3;
+const byte PIN_OMUZ   = 5;
+const byte PIN_DIRSEK = 6;
+const byte PIN_KISKAC = 9;
 
-// ---- Kol ölçüleri (mm) - kinematik.js ve src/main.cpp ile aynı ----
-const float H  = 71.0;   // masadan omuz eksenine (PIVOT_H)
-const float L1 = 60.0;   // omuz -> dirsek
-const float GX = 115.0;  // tutma noktası, ön kol boyunca (GRIP_X)
-const float GZ = 11.5;   // tutma noktası, ön kol düzleminin üstünde (GRIP_Z)
-const float Z_MIN = 3.0, R_MIN = 20.0;
-const float MAKS_SICRAMA = 20.0;   // klavyede tek adımda izin verilen en büyük eklem değişimi (derece)
+// ---- Kol ölçüleri (mm) - simülasyondakiyle aynı. Kendi kolunuza göre ölçüp değiştirin ----
+const float H  = 70.0;   // masadan omuz eksenine
+const float L1 = 120.0;  // omuz -> dirsek
+const float L2 = 120.0;  // dirsek -> bilek
+const float G  = 60.0;   // bilek -> kıskaç merkezi
+const float Z_MIN = 8.0, Z_MAX = 260.0;
 
-// ---- Eklem sınırları (derece, src/main.cpp ile aynı) ----
-const float TABAN_MIN = -90, TABAN_MAX = 90;
-const float OMUZ_MIN = -60, OMUZ_MAX = 80;
-const float DIRSEK_MIN = -80, DIRSEK_MAX = 80;
-const float KISKAC_MIN = 0, KISKAC_MAX = 60;
+// ---- Ev (sıfır) konumu ----
+const float EV_X = 150.0, EV_Y = 0.0, EV_Z = 110.0;
+const int   EV_KISKAC = 100;
 
 // ---- Adım boyları ----
-const float ADIM = 5.0;          // her tuşta mm
-const float KISKAC_ADIM = 5.0;   // her tuşta derece
+const float ADIM = 5.0;        // her tuşta mm
+const int   KISKAC_ADIM = 10;  // her tuşta %
 
-// ---- Hareket yumuşatma (src/main.cpp ile aynı: 15 ms'de en fazla 1.5 derece) ----
-const float MAKS_DERECE_ADIM = 1.5;
+// ---- Kalibrasyon: servo açısı = OFSET + YON * eklem açısı ----
+// Bir eklem ters dönüyorsa YON'u -1 yapın (OFSET'i de buna göre, örn. 180).
+const int TABAN_OFSET  = 90,  TABAN_YON  = 1;   // eklem: -90..+90 (0 = tam ileri)
+const int OMUZ_OFSET   = 0,   OMUZ_YON   = 1;   // eklem: 0 = yatay ileri, 90 = dik
+const int DIRSEK_OFSET = 0,   DIRSEK_YON = 1;   // eklem: 0 = kol düz, arttıkça bükülür
+const int KISKAC_KAPALI = 30, KISKAC_ACIK = 90; // servo açıları
+
+// ---- Hareket yumuşatma ----
+const float MAKS_DERECE_ADIM = 1.5;   // her güncellemede en fazla
 const unsigned long GUNCELLEME_MS = 15;
 
-Servo sTaban, sOmuz, sOmuz2, sDirsek, sKiskac, sKiskac2;
+Servo sTaban, sOmuz, sDirsek, sKiskac;
 
-float eklem[4] = {0, 0, 0, 0};    // hedef eklem açıları: taban, omuz, dirsek, kıskaç
-float simdikiAci[4];               // servo (pin 3, 5, 9, 10) şu anki açıları
-float px, py, pz;                  // tutma noktası (mm)
+float px = EV_X, py = EV_Y, pz = EV_Z;  // kıskaç hedef konumu
+int   kiskac = EV_KISKAC;               // % açıklık
+
+float hedefAci[4];   // servo hedef açıları
+float simdikiAci[4]; // servo şu anki açıları
 unsigned long sonGuncelleme = 0;
 
-char satir[40];
+char satir[32];
 byte satirUzunluk = 0;
-char satirTipi = 0;                // 'P' veya 'J' satırı okunuyorsa
+bool satirModu = false;
 
-// Karton tabanın üst yüzeyi (kinematik.js'teki zemin ile aynı)
-float zemin(float x, float y) {
-  float ax = fabs(x), ay = fabs(y);
-  if (ax < 50 && ay < 40) return 40;
-  if (ax < 70 && ay < 55) return 28;
-  if (ax < 85 && ay < 65) return 14;
-  return 0;
-}
-
-void duzKinematik(const float j[3], float &x, float &y, float &z) {
-  float t2 = radians(j[1]), phi = radians(j[1] + j[2]);
-  float r  = L1 * sin(t2) + GX * cos(phi) + GZ * sin(phi);
-  float zz = L1 * cos(t2) - GX * sin(phi) + GZ * cos(phi);
-  x = r * cos(radians(j[0]));
-  y = r * sin(radians(j[0]));
-  z = H + zz;
-}
-
-float sar(float t) { return atan2(sin(t), cos(t)); }
-
-// Ters kinematik: tutma noktası (x ileri, y sol, z yukarı) -> eklem açıları (derece).
-// İki çözümden 'onceki' açılara yakın olanı seçilir. sicramaKontrol: çok uzaksa reddet.
-bool tersKinematik(float x, float y, float z, const float onceki[3], bool sicramaKontrol, float sonuc[3]) {
-  if (z < zemin(x, y) + Z_MIN) return false;
-  float pr = sqrt(x * x + y * y);
-  if (pr < R_MIN) return false;
-  float yaw = degrees(atan2(y, x));
-  if (yaw < TABAN_MIN - 1e-4 || yaw > TABAN_MAX + 1e-4) return false;
-  float D = sqrt(GX * GX + GZ * GZ), delta = atan2(GZ, GX);
-  float pz = z - H, d = sqrt(pr * pr + pz * pz);
-  if (d > L1 + D - 0.5 || d < D - L1 + 0.5) return false;
-  float cg = (d * d + L1 * L1 - D * D) / (2 * d * L1);
-  float gamma = acos(constrain(cg, -1.0, 1.0));
-  float beta = atan2(pr, pz);
-  bool bulundu = false;
-  float enIyiFark = 1e9;
-  for (int i = 0; i < 2; i++) {
-    float t2 = i == 0 ? beta - gamma : beta + gamma;
-    float ex = L1 * sin(t2), ez = L1 * cos(t2);
-    float psi = atan2(-(pz - ez), pr - ex);
-    float omuz = degrees(sar(t2)), dirsek = degrees(sar(psi + delta - t2));
-    if (omuz < OMUZ_MIN - 1e-4 || omuz > OMUZ_MAX + 1e-4) continue;
-    if (dirsek < DIRSEK_MIN - 1e-4 || dirsek > DIRSEK_MAX + 1e-4) continue;
-    float fark = max(fabs(yaw - onceki[0]), max(fabs(omuz - onceki[1]), fabs(dirsek - onceki[2])));
-    if (fark < enIyiFark) {
-      enIyiFark = fark; bulundu = true;
-      sonuc[0] = yaw; sonuc[1] = omuz; sonuc[2] = dirsek;
-    }
-  }
-  if (bulundu && sicramaKontrol && enIyiFark > MAKS_SICRAMA) return false;
-  return bulundu;
-}
-
-void eklemleriAyarla(float taban, float omuz, float dirsek) {
-  eklem[0] = constrain(taban, TABAN_MIN, TABAN_MAX);
-  eklem[1] = constrain(omuz, OMUZ_MIN, OMUZ_MAX);
-  eklem[2] = constrain(dirsek, DIRSEK_MIN, DIRSEK_MAX);
-  duzKinematik(eklem, px, py, pz);
-}
-
-void kiskacAyarla(float derece) { eklem[3] = constrain(derece, KISKAC_MIN, KISKAC_MAX); }
-
-// Yeni konumu dene; ulaşılabiliyorsa eklem hedeflerini ayarla
-bool konumaGit(float x, float y, float z, bool sicramaKontrol) {
-  float j[3];
-  if (!tersKinematik(x, y, z, eklem, sicramaKontrol, j)) return false;
-  eklemleriAyarla(j[0], j[1], j[2]);
+// Ters kinematik: (x ileri, y sol, z yukarı) -> eklem açıları (derece). Ulaşılamazsa false.
+bool tersKinematik(float x, float y, float z, float &yaw, float &a, float &b) {
+  if (z < Z_MIN || z > Z_MAX) return false;
+  float yatay = sqrt(x * x + y * y);
+  if (yatay < G + 30) return false;
+  float r = yatay - G;
+  float zz = z - H;
+  float d = sqrt(r * r + zz * zz);
+  if (d > L1 + L2 - 1 || d < fabs(L1 - L2) + 20) return false;
+  float cb = (d * d - L1 * L1 - L2 * L2) / (2 * L1 * L2);
+  cb = constrain(cb, -1.0, 1.0);
+  float br = acos(cb);
+  float ar = atan2(zz, r) + atan2(L2 * sin(br), L1 + L2 * cos(br));
+  yaw = degrees(atan2(y, x));
+  a = degrees(ar);
+  b = degrees(br);
+  if (yaw < -90 || yaw > 90 || a < 0 || a > 180 || b < 0 || b > 160) return false;
   return true;
 }
 
-int servoAcisi(byte i) { return (int)round(constrain(90 + eklem[i], 0, 180)); }
+// Yeni konumu dene; geçerliyse servo hedeflerini ayarla
+bool konumaGit(float x, float y, float z) {
+  float yaw, a, b;
+  if (!tersKinematik(x, y, z, yaw, a, b)) return false;
+  px = x; py = y; pz = z;
+  hedefAci[0] = constrain(TABAN_OFSET  + TABAN_YON  * yaw, 0, 180);
+  hedefAci[1] = constrain(OMUZ_OFSET   + OMUZ_YON   * a,   0, 180);
+  hedefAci[2] = constrain(DIRSEK_OFSET + DIRSEK_YON * b,   0, 180);
+  return true;
+}
+
+void kiskacAyarla(int yuzde) {
+  kiskac = constrain(yuzde, 0, 100);
+  hedefAci[3] = map(kiskac, 0, 100, KISKAC_KAPALI, KISKAC_ACIK);
+}
 
 void durumYaz() {
   Serial.print(F("Konum X=")); Serial.print(px, 0);
   Serial.print(F(" Y="));      Serial.print(py, 0);
   Serial.print(F(" Z="));      Serial.print(pz, 0);
-  Serial.print(F(" | Eklem ")); Serial.print(eklem[0], 0);
-  Serial.print(','); Serial.print(eklem[1], 0);
-  Serial.print(','); Serial.print(eklem[2], 0);
-  Serial.print(F(" | Kiskac ")); Serial.print(eklem[3], 0);
+  Serial.print(F(" | Kiskac %")); Serial.print(kiskac);
   Serial.print(F(" | Servo: "));
-  for (byte i = 0; i < 4; i++) { Serial.print(servoAcisi(i)); Serial.print(i < 3 ? ',' : '\n'); }
+  for (byte i = 0; i < 4; i++) { Serial.print((int)round(hedefAci[i])); Serial.print(i < 3 ? ',' : '\n'); }
 }
 
 void sifirla() {
-  eklemleriAyarla(0, 0, 0);
-  kiskacAyarla(0);
-  Serial.println(F("Sifirlandi (acilis pozu)."));
+  konumaGit(EV_X, EV_Y, EV_Z);
+  kiskacAyarla(EV_KISKAC);
+  Serial.println(F("Sifirlandi (ev konumu)."));
 }
 
 void tusKomutu(char c) {
@@ -162,62 +124,54 @@ void tusKomutu(char c) {
     case 'd': case 'D': y -= ADIM; break;
     case 'r': case 'R': x += ADIM; break;
     case 'f': case 'F': x -= ADIM; break;
-    case 'o': case 'O': kiskacAyarla(eklem[3] + KISKAC_ADIM); durumYaz(); return;
-    case 'k': case 'K': kiskacAyarla(eklem[3] - KISKAC_ADIM); durumYaz(); return;
+    case 'o': case 'O': kiskacAyarla(kiskac + KISKAC_ADIM); durumYaz(); return;
+    case 'k': case 'K': kiskacAyarla(kiskac - KISKAC_ADIM); durumYaz(); return;
     case 'v': case 'V': sifirla(); return;
     case '?': durumYaz(); return;
     default: return;  // \r, \n, boşluk vb. yok say
   }
-  if (konumaGit(x, y, z, true)) durumYaz();
+  if (konumaGit(x, y, z)) durumYaz();
   else Serial.println(F("Ulasilamaz konum - sinira gelindi."));
 }
 
-// "J a,b,c,d" veya "P x,y,z,g" satırını işle (simülasyondan gelir)
+// "P x,y,z,g" satırını işle (simülasyondan gelir)
 void satirIsle() {
   satir[satirUzunluk] = '\0';
-  int a, b, c, g;
-  if (sscanf(satir, "%d,%d,%d,%d", &a, &b, &c, &g) != 4) return;
-  if (satirTipi == 'J') {
-    if (a < TABAN_MIN || a > TABAN_MAX || b < OMUZ_MIN || b > OMUZ_MAX || c < DIRSEK_MIN || c > DIRSEK_MAX) return;
-    eklemleriAyarla(a, b, c);
-  } else if (!konumaGit(a, b, c, false)) return;
-  kiskacAyarla(g);
-}
-
-void servolariYaz() {
-  int a[4];
-  for (byte i = 0; i < 4; i++) a[i] = (int)round(simdikiAci[i]);
-  sTaban.write(a[0]);
-  sOmuz.write(a[1]);   sOmuz2.write(180 - a[1]);
-  sDirsek.write(a[2]);
-  sKiskac.write(a[3]); sKiskac2.write(180 - a[3]);
+  int x, y, z, g;
+  if (sscanf(satir, "%d,%d,%d,%d", &x, &y, &z, &g) == 4) {
+    konumaGit(x, y, z);
+    kiskacAyarla(g);
+  }
 }
 
 void servolariGuncelle() {
   if (millis() - sonGuncelleme < GUNCELLEME_MS) return;
   sonGuncelleme = millis();
   for (byte i = 0; i < 4; i++) {
-    float fark = constrain(90 + eklem[i], 0, 180) - simdikiAci[i];
-    simdikiAci[i] += constrain(fark, -MAKS_DERECE_ADIM, MAKS_DERECE_ADIM);
+    float fark = hedefAci[i] - simdikiAci[i];
+    if (fark > MAKS_DERECE_ADIM) fark = MAKS_DERECE_ADIM;
+    if (fark < -MAKS_DERECE_ADIM) fark = -MAKS_DERECE_ADIM;
+    simdikiAci[i] += fark;
   }
-  servolariYaz();
+  sTaban.write((int)round(simdikiAci[0]));
+  sOmuz.write((int)round(simdikiAci[1]));
+  sDirsek.write((int)round(simdikiAci[2]));
+  sKiskac.write((int)round(simdikiAci[3]));
 }
 
 void setup() {
   Serial.begin(9600);  // 9600: CH340 klon kartlarda da hatasız; IDE varsayılanı
-  eklemleriAyarla(0, 0, 0);
-  kiskacAyarla(0);
-  for (byte i = 0; i < 4; i++) simdikiAci[i] = 90 + eklem[i];
+  konumaGit(EV_X, EV_Y, EV_Z);
+  kiskacAyarla(EV_KISKAC);
+  for (byte i = 0; i < 4; i++) simdikiAci[i] = hedefAci[i];
 
   // attach'tan önce açı yazılır ki servolar açılışta ani sıçramasın
-  servolariYaz();
-  sTaban.attach(PIN_TABAN);
-  sOmuz.attach(PIN_OMUZ);     sOmuz2.attach(PIN_OMUZ2);
-  sDirsek.attach(PIN_DIRSEK);
-  sKiskac.attach(PIN_KISKAC); sKiskac2.attach(PIN_KISKAC2);
-  servolariYaz();
+  sTaban.write((int)round(simdikiAci[0]));   sTaban.attach(PIN_TABAN);
+  sOmuz.write((int)round(simdikiAci[1]));    sOmuz.attach(PIN_OMUZ);
+  sDirsek.write((int)round(simdikiAci[2]));  sDirsek.attach(PIN_DIRSEK);
+  sKiskac.write((int)round(simdikiAci[3]));  sKiskac.attach(PIN_KISKAC);
 
-  Serial.println(F("Karton robot kol hazir."));
+  Serial.println(F("4 DOF Robot Kol hazir."));
   Serial.println(F("w/s yukari-asagi, a/d sol-sag, r/f ileri-geri, o/k kiskac, v sifirla, ? durum"));
   durumYaz();
 }
@@ -225,12 +179,12 @@ void setup() {
 void loop() {
   while (Serial.available()) {
     char c = Serial.read();
-    if (satirTipi) {
-      if (c == '\n' || c == '\r') { satirIsle(); satirTipi = 0; }
+    if (satirModu) {
+      if (c == '\n' || c == '\r') { satirIsle(); satirModu = false; }
       else if (satirUzunluk < sizeof(satir) - 1) satir[satirUzunluk++] = c;
       continue;
     }
-    if (c == 'P' || c == 'J') { satirTipi = c; satirUzunluk = 0; continue; }
+    if (c == 'P') { satirModu = true; satirUzunluk = 0; continue; }
     tusKomutu(c);
   }
   servolariGuncelle();

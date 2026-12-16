@@ -11,9 +11,17 @@ Dönme matrislerinden (Rx/Ry/Rz → atan2) servo açısı hesaplayan, butonlu ve
 
 ## 3D simülasyon
 
-`simulasyon/simulasyon.html` dosyasını Chrome'da açın: bu kolun Blender'da modellenmiş 3D simülasyonu. Ölçüler, eklem sınırları ve servo açıları `src/main.cpp` ile aynı. Kıskaç ucunu klavyeyle sürebilir (W/S, A/D, R/F), breadboard'daki butonların aynısını ekrandan kullanabilir (1–8) ve otomatik görevi (T) izleyebilirsiniz. USB ile Arduino'ya bağlanıp hareketleri gerçek kola da gönderebilir. Ayrıntılar: [simulasyon/README.md](simulasyon/README.md).
+`simulasyon/simulasyon.html` dosyasını Chrome'da açın: Blender'da modellenmiş 4 eksenli (taban, omuz, dirsek, kıskaç) robot kolun 3D simülasyonu. Kıskaç ucu klavyeyle kartezyen eksenlerde sürülür (W/S yukarı-aşağı, A/D sol-sağ, R/F ileri-geri, O/K kıskaç, V sıfırla); masadaki küçük cisimler alınıp yeşil alana taşınır. Simülasyon USB (Web Serial) ile Arduino'ya bağlanıp hareketleri `simulasyon/robot_kol/robot_kol.ino` yüklü gerçek kola gönderir. Ayrıntılar: [simulasyon/README.md](simulasyon/README.md).
 
 ![Simülasyon](simulasyon/testler/ekran_goruntusu.png)
+
+## Arduino ve breadboard bağlantısı (simülasyon / potansiyometre kodu)
+
+Simülasyonla çalışan kod (`simulasyon/robot_kol/robot_kol.ino`) ve potansiyometre denemesi (`arduino/arduino.ino`) 4 servo kullanır: **taban D3, omuz D5, dirsek D6, kıskaç D9**. Turuncu sinyal kabloları breadboard'a, Arduino **5V** (kırmızı) (+) hattına, **GND** (mavi) (−) hattına gider.
+
+![Arduino ve breadboard bağlantısı](gorseller/arduino_breadboard_baglanti.jpg)
+
+> `src/main.cpp` farklı pin düzeni kullanır (6 servo + 9 buton, aşağıda). Hangi kodu yüklediğinize göre kabloları takın.
 
 ## Buton testi ve breadboard bağlantısı
 
@@ -60,11 +68,11 @@ Doğru bağlantıda beklenen davranış: basmadan monitör sessiz kalır, basın
 ## Klasörler
 - `src/main.cpp` – Arduino/PlatformIO kodu
 - `diagram.json`, `wokwi.toml` – Wokwi devresi (PlatformIO derlemesi sonrası çalışır)
-- `simulasyon/` – 3D simülasyon, Blender modeli, simülasyonla çalışan Arduino kodu (`robot_kol/robot_kol.ino`) ve testler
+- `simulasyon/` – 3D simülasyon, Blender modeli, simülasyonla çalışan Arduino kodu (`robot_kol/robot_kol.ino`, pin 3/5/6/9) ve otomatik testler
 - `arduino/arduino.ino` – potansiyometreyle kontrol denemesi: 4 servo (pin 3, 5, 6, 9), 4 pot (A0–A3); açılışta kol dik pozda bekler, bir pot çevrilince kontrol potlara geçer
 - `test_donanim/buton_testi.ino` – butonları seri monitörden test eden küçük kod (kendi klasöründe aç)
 - `karton_sablonlar.pdf` – 1:1 karton kesim şablonları
-- `gorseller/` – README fotoğrafları
+- `gorseller/` – README fotoğrafları (`arduino_breadboard_baglanti.jpg`: 4 servoluk güncel bağlantı)
 - `arduino-denemeler/` – ilk basit denemeler (LED yakma gibi) ve ekran kayıtları
 
 > Konum sabitleri (omuz yüksekliği, tutma noktası, küp/hedef açıları) kendi kolunun ölçüsüne göre kalibre edilmelidir.
