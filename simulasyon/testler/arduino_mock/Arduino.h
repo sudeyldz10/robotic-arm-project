@@ -9,9 +9,6 @@ typedef uint8_t byte;
 #define F(x) (x)
 #define constrain(amt, low, high) ((amt) < (low) ? (low) : ((amt) > (high) ? (high) : (amt)))
 #define degrees(rad) ((rad) * 57.295779513082320876798154814105)
-#define radians(deg) ((deg) * 0.017453292519943295769236907684886)
-#include <algorithm>
-using std::max;
 using std::sqrt; using std::atan2; using std::acos; using std::sin; using std::cos; using std::fabs; using std::round;
 
 inline long map(long x, long in_min, long in_max, long out_min, long out_max) {
