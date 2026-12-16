@@ -1,0 +1,11 @@
+{
+  "name": "robot-kol-testleri",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test birim.test.mjs && node tarayici_testi.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.50.0"
+  }
+}
