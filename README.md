@@ -9,6 +9,12 @@ Dönme matrislerinden (Rx/Ry/Rz → atan2) servo açısı hesaplayan, butonlu ve
 - **Görev:** 3 küpü (kırmızı, yeşil, mavi) alıp kendi hedeflerine (A, B, C) taşır.
 - **Seri monitör (9600):** `j <base|shoulder|elbow|grip> <derece>` · `fk` · `home` · `task` · `stop` · `setstart` (mevcut pozu açılış pozu olarak kaydeder) · `resetstart`
 
+## 3D simülasyon
+
+`simulasyon/simulasyon.html` dosyasını Chrome'da açın: bu kolun Blender'da modellenmiş 3D simülasyonu. Ölçüler, eklem sınırları ve servo açıları `src/main.cpp` ile aynı. Kıskaç ucunu klavyeyle sürebilir (W/S, A/D, R/F), breadboard'daki butonların aynısını ekrandan kullanabilir (1–8) ve otomatik görevi (T) izleyebilirsiniz. USB ile Arduino'ya bağlanıp hareketleri gerçek kola da gönderebilir. Ayrıntılar: [simulasyon/README.md](simulasyon/README.md).
+
+![Simülasyon](simulasyon/testler/ekran_goruntusu.png)
+
 ## Buton testi ve breadboard bağlantısı
 
 **Durum:** Buton testi ve servolu genel test, kabloların ve butonların breadboard'a tam oturmaması nedeniyle tamamlanamadı. Buton test kodu Arduino'ya yüklendi ve çalıştı (`Button test started` yazısı geliyor), ana kod (`src/main.cpp`) derlendi. Breadboard bağlantısı aşağıda anlatıldığı gibi kuruldu, ancak butonların tamamı doğrulanamadı.
@@ -54,6 +60,8 @@ Doğru bağlantıda beklenen davranış: basmadan monitör sessiz kalır, basın
 ## Klasörler
 - `src/main.cpp` – Arduino/PlatformIO kodu
 - `diagram.json`, `wokwi.toml` – Wokwi devresi (PlatformIO derlemesi sonrası çalışır)
+- `simulasyon/` – 3D simülasyon, Blender modeli, simülasyonla çalışan Arduino kodu (`robot_kol/robot_kol.ino`) ve testler
+- `arduino/arduino.ino` – potansiyometreyle kontrol denemesi: 4 servo (pin 3, 5, 6, 9), 4 pot (A0–A3); açılışta kol dik pozda bekler, bir pot çevrilince kontrol potlara geçer
 - `test_donanim/buton_testi.ino` – butonları seri monitörden test eden küçük kod (kendi klasöründe aç)
 - `karton_sablonlar.pdf` – 1:1 karton kesim şablonları
 - `gorseller/` – README fotoğrafları

@@ -4,3 +4,6 @@
 .vscode/launch.json
 .vscode/ipch
 .DS_Store
+simulasyon/testler/node_modules
+*.blend1
+4dof-robot-arm-1/
