@@ -355,6 +355,12 @@ Kıskacın her zaman yatay kalmasını θ4 = −(θ2+θ3) kısıtı sağlar.
 
 Önce/sonra görsellerinde aynı el fotoğrafları eski ve yeni sürüme verildi.
 
+**Hatalı ve doğru hali yan yana** (solda hatalı, sağda doğru):
+
+![Hatalı ve doğru, yan yana video](../gorseller/hatali_dogru.gif)
+
+Video: [hatali_dogru.mp4](../gorseller/hatali_dogru.mp4) · Ekran görüntüleri: [hatali_dogru.png](../gorseller/hatali_dogru.png). Hatalı taraf, sorunlu kod yeniden çalıştırılarak çekildi.
+
 **1. "Sağa" hareketi "Yukarı" sanılıyordu.** Yön bilekten avuca doğru hesaplanıyordu; bilek bükülünce avuç hâlâ yukarı bakıyordu.
 *Çözüm:* Yön artık parmaklardan alınıyor ve bileğin büküldüğü taraf hesaba katılıyor.
 
@@ -377,6 +383,11 @@ Kıskacın her zaman yatay kalmasını θ4 = −(θ2+θ3) kısıtı sağlar.
 
 **5. Testler bazen kalıyordu.** El algılama dosyaları (~17 MB) yavaş internette 60 saniyede inmiyordu; kolun durması da sabit süreyle bekleniyordu.
 *Çözüm:* İndirme süresi 180 saniyeye çıkarıldı, test artık kol gerçekten durana kadar bekliyor.
+
+**6. "Göster, öğrensin" eklenince tuşlar üst üste bindi.** Yeni bölüm sığsın diye sütunlar daraltılınca tuş simgeleri düğmelerin üstüne taştı; bunu testler değil, çekilen video gösterdi.
+*Çözüm:* Tuş sütunu genişletildi, yeni bölüm daha az yer kaplayacak şekilde düzenlendi. Panelde taşma olursa artık test hata veriyor.
+
+![Panel tuşları: önce ve sonra](../gorseller/sorun_tuslar.png)
 
 **Henüz denenmeyenler:** Canlı kamera ve bu sürümle gerçek kol. Parmaklar kadrajdan taşarsa el bazen yine bulunamıyor.
 
