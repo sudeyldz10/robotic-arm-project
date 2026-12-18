@@ -260,3 +260,73 @@ test('robot_model.js güncel GLB dosyasını içeriyor', () => {
   const b64 = js.match(/window\.ROBOT_GLB = "([^"]+)"/)[1];
   assert.ok(Buffer.from(b64, 'base64').equals(bayt), 'node araclar/model_gom.mjs çalıştırın');
 });
+
+// ---------------- Vision: el hareketi tanıma ----------------
+const EL = createRequire(import.meta.url)(join(KOK, 'el_kontrol.js'));
+const { sahteEl } = await import('./sahte_el.mjs');
+function kalibreDurum() {
+  const d = EL.olustur();
+  for (let i = 0; i < EL.KALIBRASYON_KARE + 2; i++) d.kare(sahteEl({ aci: 135 }));   // çapraz açık el: kol durur
+  return d;
+}
+const kareler = (d, el, n = 5) => { let r; for (let i = 0; i < n; i++) r = d.kare(el); return r; };
+
+test('vision: kalibrasyon bitene kadar kol hareket etmiyor', () => {
+  const d = EL.olustur();
+  let r;
+  for (let i = 0; i < EL.KALIBRASYON_KARE - 1; i++) r = d.kare(sahteEl({ aci: 90 }));
+  assert.equal(r.kalibre, false);
+  assert.equal(r.komutlar.size, 0);
+  r = d.kare(sahteEl({ aci: 90 }));
+  assert.equal(r.kalibre, true);
+});
+
+test('vision: referans fotoğraflardaki açık el yönleri doğru komutu veriyor', () => {
+  for (const [aci, beklenen] of [[90, 'yukari'], [-90, 'asagi'], [180, 'sol'], [0, 'sag'], [100, 'yukari'], [-170, 'sol']]) {
+    const r = kareler(kalibreDurum(), sahteEl({ aci }));
+    assert.deepEqual([...r.komutlar], [beklenen], `açı ${aci}`);
+  }
+});
+
+test('vision: çapraz el veya elin kaybolması kolu durduruyor', () => {
+  const d = kalibreDurum();
+  kareler(d, sahteEl({ aci: 90 }));
+  assert.equal(kareler(d, sahteEl({ aci: 45 })).komutlar.size, 0);
+  kareler(d, sahteEl({ aci: 90 }));
+  assert.equal(kareler(d, null, EL.KAYIP_KARE).komutlar.size, 0);
+});
+
+test('vision: eli kameraya yaklaştırınca ileri, uzaklaştırınca geri', () => {
+  const d = kalibreDurum();
+  assert.deepEqual([...kareler(d, sahteEl({ aci: 90, boy: 145 })).komutlar], ['ileri']);
+  assert.deepEqual([...kareler(d, sahteEl({ aci: 90, boy: 65 })).komutlar], ['geri']);
+  assert.deepEqual([...kareler(d, sahteEl({ aci: 90, boy: 100 })).komutlar], ['yukari']);
+});
+
+test('vision: yumruk kıskacı kapatıyor, el açılınca kıskaç açılıyor (bir kez)', () => {
+  const d = kalibreDurum();
+  const olaylar = [];
+  for (let i = 0; i < 8; i++) olaylar.push(d.kare(sahteEl({ yumruk: true })).kiskac);
+  assert.deepEqual(olaylar.filter(Boolean), ['kapat']);
+  assert.equal(d.jest, 'yumruk');
+  assert.equal(d.komutlar.size, 0, 'yumruk yapınca kol yerinde durmalı');
+  olaylar.length = 0;
+  for (let i = 0; i < 8; i++) olaylar.push(d.kare(sahteEl({ aci: 135 })).kiskac);
+  assert.deepEqual(olaylar.filter(Boolean), ['ac']);
+});
+
+test('vision: yumrukken el kaydırılınca tutulan cisim taşınıyor', () => {
+  const d = kalibreDurum();
+  kareler(d, sahteEl({ yumruk: true, merkez: [320, 360] }));
+  assert.deepEqual([...kareler(d, sahteEl({ yumruk: true, merkez: [400, 360] })).komutlar], ['sag']);
+  assert.deepEqual([...kareler(d, sahteEl({ yumruk: true, merkez: [240, 290] })).komutlar].sort(), ['sol', 'yukari']);
+  assert.deepEqual([...kareler(d, sahteEl({ yumruk: true, boy: 130 })).komutlar], ['ileri']);
+  assert.equal(kareler(d, sahteEl({ yumruk: true })).komutlar.size, 0);
+});
+
+test('vision: tek karelik titreşim jesti değiştirmiyor', () => {
+  const d = kalibreDurum();
+  kareler(d, sahteEl({ aci: 90 }));
+  const r = d.kare(sahteEl({ aci: -90 }));
+  assert.deepEqual([...r.komutlar], ['yukari']);
+});

@@ -11,7 +11,7 @@ Dönme matrislerinden (Rx/Ry/Rz → atan2) servo açısı hesaplayan, butonlu ve
 
 ## 3D simülasyon
 
-`simulasyon/simulasyon.html` dosyasını Chrome'da açın: Blender'da modellenmiş 4 eksenli (taban, omuz, dirsek, kıskaç) robot kolun 3D simülasyonu. Kıskaç ucu klavyeyle kartezyen eksenlerde sürülür (W/S yukarı-aşağı, A/D sol-sağ, R/F ileri-geri, O/K kıskaç, V sıfırla); masadaki küçük cisimler alınıp yeşil alana taşınır. Simülasyon USB (Web Serial) ile Arduino'ya bağlanıp hareketleri `simulasyon/robot_kol/robot_kol.ino` yüklü gerçek kola gönderir. Ayrıntılar: [simulasyon/README.md](simulasyon/README.md).
+`simulasyon/simulasyon.html` dosyasını Chrome'da açın: Blender'da modellenmiş 4 eksenli (taban, omuz, dirsek, kıskaç) robot kolun 3D simülasyonu. Kıskaç ucu klavyeyle kartezyen eksenlerde sürülür (W/S yukarı-aşağı, A/D sol-sağ, R/F ileri-geri, O/K kıskaç, V sıfırla); masadaki küçük cisimler alınıp yeşil alana taşınır. Üst paneldeki **Vision ile Yönet** düğmesiyle kol, bilgisayar kamerasından algılanan el hareketleriyle de yönetilir (açık elin yönü: yukarı/aşağı/sola/sağa, eli yaklaştır/uzaklaştır: ileri/geri, yumruk: tut, eli aç: bırak). Simülasyon USB (Web Serial) ile Arduino'ya bağlanıp hareketleri `simulasyon/robot_kol/robot_kol.ino` yüklü gerçek kola gönderir. Ayrıntılar: [simulasyon/README.md](simulasyon/README.md).
 
 ![Simülasyon](simulasyon/testler/ekran_goruntusu.png)
 

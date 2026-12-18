@@ -144,19 +144,19 @@ void satirIsle() {
   }
 }
 
-void servolariGuncelle() {
-  if (millis() - sonGuncelleme < GUNCELLEME_MS) return;
-  sonGuncelleme = millis();
-  for (byte i = 0; i < 4; i++) {
-    float fark = hedefAci[i] - simdikiAci[i];
-    if (fark > MAKS_DERECE_ADIM) fark = MAKS_DERECE_ADIM;
-    if (fark < -MAKS_DERECE_ADIM) fark = -MAKS_DERECE_ADIM;
-    simdikiAci[i] += fark;
-  }
+void servolariYaz() {
   sTaban.write((int)round(simdikiAci[0]));
   sOmuz.write((int)round(simdikiAci[1]));
   sDirsek.write((int)round(simdikiAci[2]));
   sKiskac.write((int)round(simdikiAci[3]));
+}
+
+void servolariGuncelle() {
+  if (millis() - sonGuncelleme < GUNCELLEME_MS) return;
+  sonGuncelleme = millis();
+  for (byte i = 0; i < 4; i++)
+    simdikiAci[i] += constrain(hedefAci[i] - simdikiAci[i], -MAKS_DERECE_ADIM, MAKS_DERECE_ADIM);
+  servolariYaz();
 }
 
 void setup() {
@@ -166,10 +166,8 @@ void setup() {
   for (byte i = 0; i < 4; i++) simdikiAci[i] = hedefAci[i];
 
   // attach'tan önce açı yazılır ki servolar açılışta ani sıçramasın
-  sTaban.write((int)round(simdikiAci[0]));   sTaban.attach(PIN_TABAN);
-  sOmuz.write((int)round(simdikiAci[1]));    sOmuz.attach(PIN_OMUZ);
-  sDirsek.write((int)round(simdikiAci[2]));  sDirsek.attach(PIN_DIRSEK);
-  sKiskac.write((int)round(simdikiAci[3]));  sKiskac.attach(PIN_KISKAC);
+  servolariYaz();
+  sTaban.attach(PIN_TABAN); sOmuz.attach(PIN_OMUZ); sDirsek.attach(PIN_DIRSEK); sKiskac.attach(PIN_KISKAC);
 
   Serial.println(F("4 DOF Robot Kol hazir."));
   Serial.println(F("w/s yukari-asagi, a/d sol-sag, r/f ileri-geri, o/k kiskac, v sifirla, ? durum"));

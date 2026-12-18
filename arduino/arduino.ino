@@ -10,10 +10,7 @@ const int PIN_OMUZ   = 5;
 const int PIN_DIRSEK = 6;
 const int PIN_PENCE  = 9;
 
-const int PIN_POT_TABAN  = A0;
-const int PIN_POT_OMUZ   = A1;
-const int PIN_POT_DIRSEK = A2;
-const int PIN_POT_PENCE  = A3;
+const int POTLAR[4] = {A0, A1, A2, A3};  // taban, omuz, dirsek, pence
 
 
 const int TABAN_MIN  = 0;
@@ -58,21 +55,13 @@ void setup() {
   omuz.attach(PIN_OMUZ);
   dirsek.attach(PIN_DIRSEK);
   pence.attach(PIN_PENCE);
-  servolariAyarla(DIK_TABAN, DIK_OMUZ, DIK_DIRSEK, DIK_PENCE);
 
-  potBaslangic[0] = analogRead(PIN_POT_TABAN);
-  potBaslangic[1] = analogRead(PIN_POT_OMUZ);
-  potBaslangic[2] = analogRead(PIN_POT_DIRSEK);
-  potBaslangic[3] = analogRead(PIN_POT_PENCE);
+  for (int i = 0; i < 4; i++) potBaslangic[i] = analogRead(POTLAR[i]);
 }
 
 void loop() {
-  int ham[4] = {
-    analogRead(PIN_POT_TABAN),
-    analogRead(PIN_POT_OMUZ),
-    analogRead(PIN_POT_DIRSEK),
-    analogRead(PIN_POT_PENCE)
-  };
+  int ham[4];
+  for (int i = 0; i < 4; i++) ham[i] = analogRead(POTLAR[i]);
 
   // Acilista potlarin konumu ne olursa olsun kol dik kalir; bir pot belirgin sekilde cevrilince kontrol potlara gecer.
   if (!potAktif) {

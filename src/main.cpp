@@ -123,9 +123,7 @@ void printRot(const Joint &j) {
   }
   Serial.print(F("  cos = ")); Serial.print(cosf(t), 2);
   Serial.print(F("   sin = ")); Serial.println(sinf(t), 2);
-  if (j.axis == 'x') Serial.println(F("  Invariant axis: X"));
-  if (j.axis == 'y') Serial.println(F("  Invariant axis: Y"));
-  if (j.axis == 'z') Serial.println(F("  Invariant axis: Z"));
+  Serial.print(F("  Invariant axis: ")); Serial.println((char)toupper(j.axis));
 }
 
 void setJoint(int i, float deg, bool verbose) {
@@ -144,21 +142,20 @@ void gripPlanar(float t2, float t3, float &r, float &z) {
 }
 
 // Shoulder/elbow angles for a given horizontal distance (rTarget) and height above the table (zAbs).
+// Grid search: 4-degree pass over the whole range, then a 1-degree pass around the best point.
 bool solveIK(float rTarget, float zAbs, float &d2, float &d3) {
   float zr = zAbs - PIVOT_H, best = 1e9, b2 = 0, b3 = 0, r, z;
-  for (int a = -60; a <= 80; a += 4)
-    for (int b = -80; b <= 80; b += 4) {
-      gripPlanar(a * DEG_TO_RAD, b * DEG_TO_RAD, r, z);
-      float e = fabsf(r - rTarget) + fabsf(z - zr);
-      if (e < best) { best = e; b2 = a; b3 = b; }
-    }
-  float c2 = b2, c3 = b3;
-  for (float a = constrain(c2 - 4, -60.0f, 80.0f); a <= constrain(c2 + 4, -60.0f, 80.0f); a += 1)
-    for (float b = constrain(c3 - 4, -80.0f, 80.0f); b <= constrain(c3 + 4, -80.0f, 80.0f); b += 1) {
-      gripPlanar(a * DEG_TO_RAD, b * DEG_TO_RAD, r, z);
-      float e = fabsf(r - rTarget) + fabsf(z - zr);
-      if (e < best) { best = e; b2 = a; b3 = b; }
-    }
+  auto search = [&](float a0, float a1, float bb0, float bb1, float step) {
+    for (float a = a0; a <= a1; a += step)
+      for (float b = bb0; b <= bb1; b += step) {
+        gripPlanar(a * DEG_TO_RAD, b * DEG_TO_RAD, r, z);
+        float e = fabsf(r - rTarget) + fabsf(z - zr);
+        if (e < best) { best = e; b2 = a; b3 = b; }
+      }
+  };
+  search(-60, 80, -80, 80, 4);
+  search(constrain(b2 - 4, -60.0f, 80.0f), constrain(b2 + 4, -60.0f, 80.0f),
+         constrain(b3 - 4, -80.0f, 80.0f), constrain(b3 + 4, -80.0f, 80.0f), 1);
   d2 = b2; d3 = b3;
   return best < 6;
 }
@@ -318,10 +315,9 @@ void setup() {
     // send the servo straight to the start angle (no sweep)
     joints[i].servoNow = 90 + readAngle(joints[i].axis, joints[i].R) * RAD_TO_DEG;
     int a = (int)(joints[i].servoNow + 0.5f);
-    svA[i].write(a);
+    svA[i].write(a);   // written before attach: the servo starts at this angle
     svA[i].attach(joints[i].pin);
-    svA[i].write(a);
-    if (joints[i].pin2 >= 0) { svB[i].write(180 - a); svB[i].attach(joints[i].pin2); svB[i].write(180 - a); }
+    if (joints[i].pin2 >= 0) { svB[i].write(180 - a); svB[i].attach(joints[i].pin2); }
   }
   Serial.println(F("Robot arm ready. Hold a button to move. A2: automatic task. Serial: j | fk | home | task | stop | setstart"));
 }
