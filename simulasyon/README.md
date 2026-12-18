@@ -52,6 +52,7 @@ simulasyon/
 └── testler/
     ├── birim.test.mjs       Kinematik, Arduino ve model testleri
     ├── tarayici_testi.mjs   Chromium'da uçtan uca test
+    ├── ses_dayaniklilik.mjs "Tüm cisimleri koy" komutunu zorlayan test
     ├── sahte_el.mjs         Testler için sentetik el noktaları
     ├── el_ornekleri.json    Gerçek el fotoğraflarından ölçülen el noktaları
     ├── arduino_mock/        Arduino kodunu bilgisayarda çalıştırmak için sahte kütüphaneler
@@ -190,7 +191,8 @@ Tam hızda video: [ses.mp4](../gorseller/ses.mp4)
 | "Kırmızı küpü yeşil alana koy" | Cismi alıp yeşil alanın boş bir yerine koyar |
 | "Mavi silindiri al" | Cismi tutup kaldırır |
 | "Yeşil alana koy" | Elindeki cismi yeşil alana koyar |
-| "Hepsini yeşil alana koy" | Bütün cisimleri sırayla taşır |
+| "Tüm cisimleri yeşil alana koy", "hepsini topla" | Bütün cisimleri sırayla taşır; uzanamadığı olursa söyler |
+| "Tüm küpleri yeşil alana koy" | Yalnız o türdekileri taşır |
 | "Beş santim yukarı", "sola git" | O yöne gider (söylenmezse 4 cm) |
 | "Bırak", "kapat", "başa dön" | Kıskacı açar, kapatır, ev konumuna döner |
 | Öğrettiğiniz hareketin adı | O hareketi tekrarlar |
@@ -203,6 +205,30 @@ Renkler: kırmızı, mavi, yeşil, sarı, mor, turkuaz, pembe. Cisimler: küp, s
 "Hepsini yeşil alana koy" komutunun sonucu:
 
 ![Yedi cismin hepsi yeşil alanda](testler/ses_ekran_goruntusu.png)
+
+### "Tüm cisimleri yeşil alana koy" denemesi
+
+![Tüm cisimler yeşil alana taşınıyor](../gorseller/ses_tumu.gif)
+
+Video (3 kat hızlı): [ses_tumu.mp4](../gorseller/ses_tumu.mp4) · Adımlar: [ses_tumu_adimlar.png](../gorseller/ses_tumu_adimlar.png)
+
+60 rastgele dizilişin 60'ında yedi cismin yedisi de taşındı. 10 farklı söyleyiş ve 5 zor durum da denendi; ilk halinde başarısız olanlar düzeltildi (solda hatalı, sağda doğru):
+
+![Hatalı ve doğru sesli komutlar](../gorseller/ses_hatali_dogru.png)
+
+Yan yana video (3 kat hızlı): [ses_hatali_dogru.mp4](../gorseller/ses_hatali_dogru.mp4)
+
+| Başarısız olan | Çözüm |
+|---|---|
+| "Cisimleri…" ve "her şeyi yeşil alana koy" anlaşılmıyordu | Bu söyleyişler eklendi |
+| "Tüm küpleri koy" deyince her şeyi taşıyordu | Yalnız söylenen tür taşınıyor |
+| Alana eğri konmuş cisimler varsa hiçbirini taşımıyordu | Önce eğri duranlar düzeltilip yer açılıyor |
+| Tek cisim uzaktaysa hiçbirini taşımıyordu | Diğerleri taşınıyor, alınamayan söyleniyor |
+| Üst üste bırakılan cisimler iç içe geçiyordu | Düşme hesabı düzeltildi |
+
+Tekrar denemek için `testler` klasöründe: `node ses_dayaniklilik.mjs 60`
+
+### Bilinmesi gerekenler
 
 - Chrome gerekir. Chrome sesi yazıya çevirmek için **Google'a gönderir**; internet olmadan çalışmaz.
 - Acil durumda sese güvenmeyin: herhangi bir yön tuşu da kolu hemen durdurur.

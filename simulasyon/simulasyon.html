@@ -114,7 +114,7 @@
   <div>
   <h2>ARDUINO</h2>
   <button class="wide" id="baglan">Arduino'ya bağlan (USB)</button>
-  <div class="not" id="baglantiNot">Chrome veya Edge gerekir. Bağlanınca simülasyondaki hareket gerçek kola da gider.</div>
+  <div class="not" id="baglantiNot"></div>
   </div>
 </div>
 
@@ -617,7 +617,15 @@ function yolKur() {
       for (let i = 1; i <= n; i++) { const r = r0 + (r1 - r0) * i / n, w = y0 + (y1 - y0) * i / n; ekle(r * Math.cos(w), r * Math.sin(w), z); }
     },
     kiskac: (k, ms = 900) => { const [t, x, y, z] = son(); kareler.push([t + 250, x, y, z, k], [t + 250 + ms, x, y, z, k]); },
-    bitir: () => (olur && kareler.length > 1 ? kareler : null),
+    // Kol çok içeride veya uçtaysa taşıma yüksekliğine çıkmadan önce ulaşılabilir uzaklığa gelir
+    icerideBasla() {
+      const [, x, y] = son(), r = Math.hypot(x, y), k = Math.max(130, Math.min(240, r)) / r;
+      if (!window.Kinematik.ik(x, y, TASIMA_Z)) this.yatay(x * k, y * k);
+    },
+    isaret: () => kareler.length,
+    geriAl: n => { kareler.length = n; olur = true; },
+    olur: () => olur,
+    kareler: () => kareler,
   };
 }
 function planOynat(kareler, ad) {
@@ -626,29 +634,54 @@ function planOynat(kareler, ad) {
 }
 const alanda_ = (x, z) => Math.abs(x - ZONE.x) < ZONE.s / 2 && Math.abs(z - ZONE.z) < ZONE.s / 2;
 
-// Verilen cisimleri sırayla yeşil alanın boş yerlerine koyar; koy=false ise yalnız kaldırır
+// Verilen cisimleri sırayla yeşil alanın boş yerlerine koyar; koy=false ise yalnız kaldırır.
+// Uzanılamayan cisim atlanır, diğerleri yine taşınır. Döner: { kareler, atlanan }
+const YERLER = [0, 26, -26].flatMap(dx => [0, 26, -26].map(dy => [ZONE.x + dx, -ZONE.z + dy]));
+const uzaklik = ([a, b], [x, y]) => Math.hypot(a - x, b - y);
 function tasimaPlani(liste, koy) {
-  const yol = yolKur();
-  const dolu = cisimler.filter(o => o !== tutulan && alanda_(o.position.x, o.position.z)).map(o => [o.position.x, -o.position.z]);
-  for (const o of liste) {
-    yol.dikey(TASIMA_Z);
-    if (o !== tutulan) {
-      yol.kiskac(100, 100);
-      yol.yatay(o.position.x, -o.position.z);
-      yol.dikey(o.position.y);
-      yol.kiskac(0);
+  const yol = yolKur(), atlanan = [], bitti = new Set();
+  const yerde = new Map(cisimler.filter(o => o !== tutulan).map(o => [o, [o.position.x, -o.position.z]]));
+  const bosYer = o => YERLER.find(y => [...yerde].every(([p, k]) => p === o || uzaklik(k, y) > 22));
+  const egri = k => YERLER.every(y => uzaklik(k, y) > 4) && YERLER.some(y => uzaklik(k, y) <= 22);
+
+  // Bir cismi alıp yerine koyar; yol bulunamazsa planı eski haline döndürür
+  const tasi = (o, yer) => {
+    for (const pay of o === tutulan ? [0] : [0, 4, 8]) {   // uzaktaki cisim biraz üstünden tutulur
+      const n = yol.isaret();
       yol.dikey(TASIMA_Z);
+      if (o !== tutulan) {
+        yol.kiskac(100, 100);
+        yol.yatay(...yerde.get(o));
+        yol.dikey(o.position.y + pay);
+        yol.kiskac(0);
+        yol.dikey(TASIMA_Z);
+      }
+      if (yer) {
+        yol.yatay(...yer);
+        yol.dikey(o.userData.h / 2 + 2 + pay);
+        yol.kiskac(100, 600);
+        yol.dikey(TASIMA_Z);
+      }
+      if (yol.olur()) { if (yer) yerde.set(o, yer); else yerde.delete(o); bitti.add(o); return true; }
+      yol.geriAl(n);
     }
-    if (!koy) continue;
-    const yer = [0, 26, -26].flatMap(dx => [0, 26, -26].map(dy => [ZONE.x + dx, -ZONE.z + dy])).find(([x, y]) => dolu.every(([a, b]) => Math.hypot(a - x, b - y) > 22));
-    if (!yer) return null;
-    dolu.push(yer);
-    yol.yatay(...yer);
-    yol.dikey(o.userData.h / 2 + 2);
-    yol.kiskac(100, 600);
-    yol.dikey(TASIMA_Z);
+    return false;
+  };
+
+  yol.icerideBasla();
+  const ustten = (a, b) => (b === tutulan) - (a === tutulan) || b.position.y - a.position.y;   // üst üsteyse üstteki önce
+  for (const o of [...liste].sort(ustten)) {
+    if (bitti.has(o)) continue;
+    if (!koy) { if (!tasi(o, null)) atlanan.push(o); continue; }
+    // Yer kalmadıysa alana eğri konmuş cisimler düzgün yerlere alınır
+    while (!bosYer(o)) {
+      const e = [...yerde.keys()].filter(p => p !== o && !bitti.has(p) && egri(yerde.get(p)) && bosYer(p)).sort(ustten)[0];
+      if (!e || !tasi(e, bosYer(e))) break;
+    }
+    const yer = bosYer(o);
+    if (!yer || !tasi(o, yer)) atlanan.push(o);
   }
-  return yol.bitir();
+  return { kareler: yol.kareler(), atlanan };
 }
 
 // Komutu uygular, kullanıcıya gösterilecek yanıtı döndürür
@@ -681,13 +714,14 @@ function komutUygula(cumle) {
   if (cisimler.some(o => o.userData.dusuyor)) return 'Cisim düşüyor, bir saniye sonra tekrar söyleyin.';
   const uyar = o => (k.renk == null || o.userData.renk === k.renk) && (k.sekil == null || o.userData.sekil === k.sekil);
   if (k.tip === 'hepsi') {
-    const liste = cisimler.filter(o => o !== tutulan && !alanda_(o.position.x, o.position.z));
-    if (tutulan) liste.unshift(tutulan);
-    if (!liste.length) return 'Hepsi zaten yeşil alanda.';
-    const plan = tasimaPlani(liste, true);
-    if (!plan) return 'Hepsini taşıyamıyorum: yer yok veya bir cisme uzanamıyorum.';
-    planOynat(plan, 'hepsini taşı');
-    return `${liste.length} cismi yeşil alana taşıyorum.`;
+    if (tutulan && !uyar(tutulan)) return `Elimde ${cisimAdi(tutulan)} var, önce "bırak" deyin.`;
+    const liste = cisimler.filter(o => uyar(o) && (o === tutulan || !alanda_(o.position.x, o.position.z)));
+    if (!liste.length) return cisimler.some(uyar) ? 'Hepsi zaten yeşil alanda.' : 'Öyle bir cisim göremiyorum.';
+    const { kareler, atlanan } = tasimaPlani(liste, true), n = liste.length - atlanan.length;
+    const kalan = atlanan.length ? ` Alamadığım: ${atlanan.map(cisimAdi).join(', ')}.` : '';
+    if (!n) return 'Hiçbirini taşıyamıyorum.' + kalan;
+    planOynat(kareler, 'hepsini taşı');
+    return `${n} cismi yeşil alana taşıyorum.` + kalan;
   }
   // al / tasi
   if (tutulan && !uyar(tutulan)) return `Elimde ${cisimAdi(tutulan)} var, önce "bırak" deyin.`;
@@ -697,9 +731,9 @@ function komutUygula(cumle) {
   if (adaylar.length > 1) return `Hangisi: ${adaylar.map(cisimAdi).join(', ')}?`;
   const o = adaylar[0];
   if (k.tip === 'al' && o === tutulan) return `${cisimAdi(o)} zaten elimde.`;
-  const plan = tasimaPlani([o], k.tip === 'tasi');
-  if (!plan) return `${cisimAdi(o)} için yol bulamadım.`;
-  planOynat(plan, cisimAdi(o));
+  const { kareler, atlanan } = tasimaPlani([o], k.tip === 'tasi');
+  if (atlanan.length) return `${cisimAdi(o)} için yol bulamadım.`;
+  planOynat(kareler, cisimAdi(o));
   return k.tip === 'al' ? `${cisimAdi(o)} alınıyor.` : `${cisimAdi(o)} yeşil alana taşınıyor.`;
 }
 
@@ -806,13 +840,14 @@ function guncelle(dt, now) {
     const u = o.userData;
     if (!u.dusuyor) continue;
     u.vy -= 9810 * dt;
+    const oncekiAlt = o.position.y - u.h / 2;   // hızlı düşen cisim alttakinin içinden geçmesin
     o.position.y += u.vy * dt;
     let zemin = 0;
     for (const p of cisimler) {
       if (p === o || p === tutulan || p.userData.dusuyor) continue;
       const ust = p.position.y + p.userData.h / 2;
       if (Math.hypot(p.position.x - o.position.x, p.position.z - o.position.z) < (u.w + p.userData.w) / 2 * .85
-          && ust <= o.position.y - u.h / 2 + 2) zemin = Math.max(zemin, ust);
+          && ust <= oncekiAlt + 2) zemin = Math.max(zemin, ust);
     }
     if (o.position.y - u.h / 2 <= zemin) {
       o.position.y = zemin + u.h / 2;

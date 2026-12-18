@@ -21,9 +21,11 @@
     if (ad) return { tip: 'oynat', i: ad[1] };
 
     const renk = RENK.findIndex(r => k.includes(r));
-    const sekil = basi('küp', 'küb') ? 'küp' : basi('silindir') ? 'silindir' : var_('top', 'topu', 'topun') ? 'top' : null;
+    const sekil = basi('küp', 'küb') ? 'küp' : basi('silindir') ? 'silindir' : var_('top', 'topu', 'topun') || basi('toplar') ? 'top' : null;
     const koy = alan || basi('koy', 'taşı', 'götür', 'yerleştir');
-    if (basi('hepsi', 'tüm', 'bütün') && (koy || var_('topla'))) return { tip: 'hepsi' };
+    const hepsi = / her şey/.test(' ' + tam) || basi('hepsi', 'tüm', 'bütün', 'cisimler', 'nesneler', 'eşyalar', 'küpler', 'toplar', 'silindirler');
+    // "tüm küpleri": yalnız o türdekiler; renk/sekil null ise bütün cisimler
+    if (hepsi && (koy || var_('topla'))) return { tip: 'hepsi', renk: renk < 0 ? null : renk, sekil };
     if (renk >= 0 || sekil) {
       const cisim = { renk: renk < 0 ? null : renk, sekil };
       if (koy) return { tip: 'tasi', ...cisim };
