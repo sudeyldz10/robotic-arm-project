@@ -13,7 +13,8 @@
   #ust > * { pointer-events: auto; }
   #panel { width: 100%; background: rgba(18, 20, 24, .9); border: 1px solid #2e333b; border-radius: 10px;
            padding: 10px 16px; font-size: 12px; line-height: 1.4;
-           display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 22px; }
+           display: grid; grid-template-columns: repeat(auto-fit, minmax(225px, 1fr)); gap: 10px 16px; }
+  @media (min-width: 1200px) { #panel { grid-template-columns: 1.27fr repeat(5, 1fr); } }
   h1 { font-size: 15px; margin: 0 0 4px; font-weight: 600; }
   h2 { font-size: 12px; margin: 0 0 6px; color: #9aa3ad; font-weight: 600; }
   table { border-collapse: collapse; width: 100%; }
@@ -26,6 +27,10 @@
         padding: 7px 2px; font-size: 12px; cursor: pointer; user-select: none; touch-action: none; }
   .pad button:active, .pad button.on { background: #f28c28; color: #111; border-color: #f28c28; }
   .wide { width: 100%; margin-top: 6px; padding: 8px; }
+  .wide:disabled { opacity: .45; cursor: default; }
+  .wide.kayitta { background: #b3261e; border-color: #e0524a; }
+  .alan { width: 100%; min-width: 0; margin-top: 6px; padding: 6px; font-size: 12px; color: #e6e8eb; background: #1b2027; border: 1px solid #3c444f; border-radius: 6px; }
+  .ikili { display: flex; gap: 5px; }
   .wide.bagli { background: #1f6f43; border-color: #2a9d5c; }
   .mono { font-family: ui-monospace, monospace; font-size: 12px; }
   #skor.tamam { color: #4cd17f; font-weight: 600; }
@@ -57,9 +62,9 @@
   <h1>4 DOF Robot Kol</h1>
   <table>
     <tr><td>Yukarı / Aşağı</td><td><kbd>W</kbd> <kbd>S</kbd></td></tr>
-    <tr><td>Sola / Sağa</td><td><kbd>A</kbd> <kbd>D</kbd> &nbsp;veya <kbd>←</kbd> <kbd>→</kbd></td></tr>
-    <tr><td>İleri / Geri</td><td><kbd>R</kbd> <kbd>F</kbd> &nbsp;veya <kbd>↑</kbd> <kbd>↓</kbd></td></tr>
-    <tr><td>Kıskaç aç / kapat</td><td><kbd>O</kbd> <kbd>K</kbd> &nbsp;<kbd>Boşluk</kbd></td></tr>
+    <tr><td>Sola / Sağa</td><td><kbd>A</kbd> <kbd>D</kbd> &nbsp;<kbd>←</kbd> <kbd>→</kbd></td></tr>
+    <tr><td>İleri / Geri</td><td><kbd>R</kbd> <kbd>F</kbd> &nbsp;<kbd>↑</kbd> <kbd>↓</kbd></td></tr>
+    <tr><td>Kıskaç aç/kapat</td><td><kbd>O</kbd> <kbd>K</kbd> &nbsp;<kbd>Boşluk</kbd></td></tr>
     <tr><td>Sıfırla (ev konumu)</td><td><kbd>V</kbd></td></tr>
     <tr><td>Cisimleri yeniden diz</td><td><kbd>N</kbd></td></tr>
   </table>
@@ -84,6 +89,14 @@
   <h2>VISION (KAMERA)</h2>
   <button class="wide vision" id="visionBtn">Vision ile Yönet</button>
   <div class="not" id="visionNot">Kamera elinizi algılar; el hareketleriyle kol ve kıskaç yönetilir. Klavye de çalışmaya devam eder.</div>
+  </div>
+
+  <div>
+  <h2>GÖSTER, ÖĞRENSİN</h2>
+  <div class="ikili"><input class="alan" id="kayitAdi" maxlength="30" placeholder="Hareketin adı" aria-label="Hareketin adı"><button class="wide" id="kaydetBtn">● Kaydet</button></div>
+  <select class="alan" id="kayitSec" aria-label="Kayıtlı hareketler"></select>
+  <div class="ikili"><button class="wide" id="oynatBtn">▶ Tekrarla</button><button class="wide" id="silBtn">Sil</button></div>
+  <div class="not" id="ogretNot"></div>
   </div>
 
   <div>
@@ -332,9 +345,11 @@ const TUSLAR = {
   KeyO: 'ac', KeyK: 'kapat',
 };
 addEventListener('keydown', e => {
+  if (e.target.closest?.('input')) return;   // ad yazarken kol oynamasın
+  if (['KeyV', 'KeyN', 'Space'].includes(e.code)) oynatDurdur();
   if (TUSLAR[e.code]) { aktif.add(TUSLAR[e.code]); e.preventDefault(); }
   else if (e.code === 'KeyV') sifirla();
-  else if (e.code === 'KeyN') cisimleriDiz();
+  else if (e.code === 'KeyN') { if (!kayit) cisimleriDiz(); }
   else if (e.code === 'Space') { kiskacHedef = kiskacHedef > 50 ? 0 : 100; e.preventDefault(); }
 });
 addEventListener('keyup', e => { if (TUSLAR[e.code]) aktif.delete(TUSLAR[e.code]); });
@@ -345,7 +360,7 @@ document.querySelectorAll('.pad button').forEach(b => {
   b.addEventListener('pointerdown', e => { aktif.add(act); b.setPointerCapture(e.pointerId); });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, () => aktif.delete(act));
 });
-document.getElementById('sifirla').onclick = sifirla;
+document.getElementById('sifirla').onclick = () => { oynatDurdur(); sifirla(); };
 
 // ---- Arduino bağlantısı (Web Serial) ----
 let port = null, yazici = null, sonMesaj = '', sonGonderim = 0, sonZorunlu = 0;
@@ -418,7 +433,7 @@ async function visionAc() {
     }
     vision.durum = window.ElKontrol.olustur();
     vision.acik = true;
-    visionBtn.textContent = 'Vision açık — kapatmak için tıkla'; visionBtn.classList.add('acik');
+    visionBtn.textContent = 'Vision açık (kapat)'; visionBtn.classList.add('acik');
     visionNot.textContent = 'Elinizi açık ve parmaklar yukarıda, normal mesafede gösterin: el boyu kalibre edilir.';
     requestAnimationFrame(visionDongu);
   } catch (err) {
@@ -478,6 +493,102 @@ visionBtn.onclick = () => (vision.acik ? visionKapat() : visionAc());
 el('kameraKapat').onclick = visionKapat;
 el('kalibreBtn').onclick = () => vision.durum?.kalibreEt();
 
+// ---- Göster, öğrensin: hareketi kaydet, sonra aynen tekrarla ----
+const KAYIT_ARALIK = 50, KAYIT_MAKS = 180000, HAZIRLIK = 1500;   // ms
+const kaydetBtn = el('kaydetBtn'), oynatBtn = el('oynatBtn'), silBtn = el('silBtn'), kayitSec = el('kayitSec'), ogretNot = el('ogretNot');
+let kayitlar = [];   // [{ ad, kareler: [[t, x, y, z, kıskaç hedefi]], cisimler: [[x, y, z, dönüş]] }]
+try { const k = JSON.parse(localStorage.getItem('robotHareketleri')); if (Array.isArray(k)) kayitlar = k; } catch {}
+let kayit = null;    // süren kayıt
+let oynat = null;    // süren tekrar: { t, i, kareler, ad }
+
+function kayitlariSakla() {
+  try { localStorage.setItem('robotHareketleri', JSON.stringify(kayitlar)); return true; } catch { return false; }
+}
+function ogretUi(not, secili = kayitSec.selectedIndex) {
+  kayitSec.replaceChildren(...(kayitlar.length ? kayitlar.map(k => new Option(`${k.ad} (${(k.kareler.at(-1)[0] / 1000).toFixed(0)} sn)`)) : [new Option('Kayıt yok')]));
+  kayitSec.selectedIndex = Math.max(0, Math.min(secili, kayitlar.length - 1));
+  kaydetBtn.textContent = kayit ? '■ Bitir' : '● Kaydet';
+  kaydetBtn.classList.toggle('kayitta', !!kayit);
+  oynatBtn.textContent = oynat ? '■ Durdur' : '▶ Tekrarla';
+  kaydetBtn.disabled = !!oynat;
+  oynatBtn.disabled = !!kayit || !kayitlar.length;
+  silBtn.disabled = kayitSec.disabled = !!kayit || !!oynat || !kayitlar.length;
+  ogretNot.textContent = not;
+}
+
+function kaydiBaslat() {
+  if (tutulan || cisimler.some(o => o.userData.dusuyor)) { ogretUi('Önce tuttuğunuz cismi bırakın.'); return; }
+  sifirla();   // her kayıt ve her tekrar ev konumundan başlar
+  kayit = { t: 0, kareler: [], cisimler: cisimler.map(o => [o.position.x, o.position.y, o.position.z, o.rotation.y]) };
+  ogretUi('Kaydediliyor: işi elinizle veya tuşlarla yapın.');
+}
+function kaydiBitir() {
+  const { kareler, cisimler } = kayit;
+  kayit = null;
+  const degisti = kareler.map((k, i) => i > 0 && k.some((d, n) => n && d !== kareler[i - 1][n]));
+  const ilk = degisti.indexOf(true) - 1, son = degisti.lastIndexOf(true);
+  if (son < 0) { ogretUi('Hareket olmadı, kaydedilmedi.'); return; }
+  // Baştaki ve sondaki beklemeler atılır; sonda cismin bırakılması için 1 sn kalır
+  const t0 = kareler[ilk][0];
+  const secilen = kareler.slice(ilk, son + 1).map(([t, ...d]) => [t - t0, ...d]);
+  const z = secilen.at(-1);
+  secilen.push([z[0] + 1000, ...z.slice(1)]);
+  const ad = el('kayitAdi').value.trim() || `Hareket ${kayitlar.length + 1}`;
+  kayitlar.push({ ad, kareler: secilen, cisimler });
+  el('kayitAdi').value = '';
+  ogretUi(kayitlariSakla() ? `"${ad}" öğrenildi.` : `"${ad}" öğrenildi ama saklanamadı; sayfa kapanınca silinir.`, kayitlar.length - 1);
+}
+function oynatBaslat() {
+  const k = kayitlar[kayitSec.selectedIndex];
+  tutulan = null;
+  cisimler.forEach((o, i) => {   // cisimler kaydın başındaki yerlerine döner
+    scene.attach(o);
+    const [x, y, z, don] = k.cisimler[i];
+    o.position.set(x, y, z); o.rotation.set(0, don, 0);
+    o.userData.dusuyor = false; o.userData.vy = 0;
+  });
+  sifirla();
+  oynat = { t: -HAZIRLIK, i: 0, kareler: k.kareler, ad: k.ad };
+  ogretUi(`"${k.ad}" tekrarlanıyor. Herhangi bir yön tuşu durdurur.`);
+}
+function oynatDurdur(not = 'Tekrar durduruldu.') {
+  if (!oynat) return;
+  oynat = null;
+  kiskacHedef = kiskac;   // kıskaç olduğu gibi kalır, tutulan cisim düşmez
+  ogretUi(not);
+}
+// Tekrarın o anki konumu: iki kayıt karesi arasında doğrusal geçiş
+function oynatAdim(dt) {
+  const K = oynat.kareler;
+  oynat.t += dt * 1000;
+  while (oynat.i < K.length - 2 && K[oynat.i + 1][0] <= oynat.t) oynat.i++;
+  const a = K[oynat.i], b = K[oynat.i + 1];
+  const f = Math.max(0, Math.min(1, (oynat.t - a[0]) / (b[0] - a[0])));
+  const c = { x: a[1] + (b[1] - a[1]) * f, y: a[2] + (b[2] - a[2]) * f, z: a[3] + (b[3] - a[3]) * f };
+  const yeni = ikMatris(c.x, c.y, c.z, cozum);
+  if (yeni) { hedef = c; cozum = yeni; }
+  kiskacHedef = a[4];
+  hiz.x = hiz.y = hiz.z = 0;
+  if (oynat.t >= K.at(-1)[0]) oynatDurdur(`"${oynat.ad}" tamamlandı.`);
+}
+function kayitAdim(dt) {
+  kayit.t += dt * 1000;
+  const son = kayit.kareler.at(-1);
+  if (son && kayit.t - son[0] < KAYIT_ARALIK) return;
+  kayit.kareler.push([Math.round(kayit.t), ...[hedef.x, hedef.y, hedef.z].map(d => +d.toFixed(1)), Math.round(kiskacHedef)]);
+  if (kayit.t >= KAYIT_MAKS) kaydiBitir();
+}
+kaydetBtn.onclick = () => { kaydetBtn.blur(); kayit ? kaydiBitir() : kaydiBaslat(); };
+oynatBtn.onclick = () => { oynatBtn.blur(); oynat ? oynatDurdur() : oynatBaslat(); };
+silBtn.onclick = () => {
+  silBtn.blur();
+  const i = kayitSec.selectedIndex;
+  if (!confirm(`"${kayitlar[i].ad}" silinsin mi?`)) return;
+  kayitlar.splice(i, 1); kayitlariSakla(); ogretUi('Silindi.');
+};
+kayitSec.onchange = () => kayitSec.blur();
+ogretUi('Kaydet\'e basıp işi bir kez yapın; kol sonra kendi tekrarlar.');
+
 // ---- Döngü ----
 const v = new THREE.Vector3();
 const clock = new THREE.Clock();
@@ -492,7 +603,9 @@ function guncelle(dt, now) {
     z: basili('yukari') - basili('asagi'),
   };
   const ki = Math.min(1, dt * IVME);
-  for (const ax of ['x', 'y', 'z']) {
+  if (oynat && aktif.size) oynatDurdur();   // kullanıcı araya girerse tekrar hemen biter
+  if (oynat) oynatAdim(dt);
+  else for (const ax of ['x', 'y', 'z']) {
     hiz[ax] += (yon[ax] * HIZ - hiz[ax]) * ki;
     if (Math.abs(hiz[ax]) < 0.5 && !yon[ax]) { hiz[ax] = 0; continue; }
     const c = { ...hedef };
@@ -513,6 +626,7 @@ function guncelle(dt, now) {
   // 3) Kıskaç
   if (aktif.has('ac')) kiskacHedef = Math.min(100, kiskacHedef + KISKAC_HIZ * dt);
   if (aktif.has('kapat')) kiskacHedef = Math.max(0, kiskacHedef - KISKAC_HIZ * dt);
+  if (kayit) kayitAdim(dt);
   const oncekiAciklik = kiskac / 100 * MAKS_ACIKLIK;
   const adim = KISKAC_HIZ * dt;
   kiskac += Math.max(-adim, Math.min(adim, kiskacHedef - kiskac));
@@ -617,7 +731,7 @@ window.sim = {
   durum: () => ({
     model: modelDurumu, ikIter: cozum.iter, cozum: { ...cozum }, hedef: { ...hedef }, hiz: { ...hiz }, eklem: { ...eklem }, kiskac,
     tutulan: tutulan ? tutulan.name : null, alanda, toplam: cisimler.length,
-    arduinoMesaji: arduinoMesaji(),
+    arduinoMesaji: arduinoMesaji(), kayitta: !!kayit, oynuyor: !!oynat,
     kiskacMerkezi: (() => { R.bilek.updateWorldMatrix(true, false); const u = R.bilek.localToWorld(new THREE.Vector3(G * R.birim, 0, 0)); return { x: u.x, y: -u.z, z: u.y }; })(),
     cisimler: cisimler.map(o => { const p = o.getWorldPosition(new THREE.Vector3());
       return { ad: o.name, x: p.x, y: -p.z, z: p.y, w: o.userData.w, h: o.userData.h, dusuyor: o.userData.dusuyor }; }),

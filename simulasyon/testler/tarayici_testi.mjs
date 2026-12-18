@@ -66,6 +66,8 @@ await adim('Sayfa açılıyor, Blender modeli yükleniyor', async () => {
   await sayfa.waitForFunction(() => window.sim && window.sim.durum().model !== 'yükleniyor', null, { timeout: 30000 });
   const d = await durum();
   dogrula(d.model === 'blender', `model durumu: ${d.model}`);
+  const tasan = await sayfa.evaluate(() => [...document.querySelectorAll('#panel > div')].filter(b => b.scrollWidth > b.clientWidth).map(b => b.querySelector('h1, h2').textContent));
+  dogrula(!tasan.length, `panelde taşan bölüm: ${tasan}`);
   return `${d.toplam} küçük cisim masada`;
 });
 
@@ -274,6 +276,53 @@ await adim('Vision: yumrukla cismi tut, yumruğu kaydırarak taşı, eli açıp 
   dogrula(d.tutulan === null && d.kiskac > 90, `bırakılmadı (kıskaç %${d.kiskac.toFixed(0)})`);
   await elDurdur();
   return `${c.ad} el hareketiyle tutulup bırakıldı`;
+});
+
+await adim('Göster, öğrensin: öğretilen taşıma aynen tekrarlanıyor, yeniden açılınca da kayıtlı', async () => {
+  await sayfa.keyboard.press('KeyN'); await sayfa.keyboard.press('KeyV'); await bekle(1200);
+  const once = (await durum()).hedef;
+  await sayfa.fill('#kayitAdi', 'wasd küpü taşı');
+  await sayfa.locator('#kayitAdi').press('w'); await bekle(300);
+  dogrula((await durum()).hedef.z === once.z, 'ad yazarken kol oynadı');
+  await sayfa.fill('#kayitAdi', 'küpü taşı');
+  await sayfa.click('#kaydetBtn');
+  const c = (await durum()).cisimler.filter(c => c.x > 100).sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))[0];
+  const Z = await sayfa.evaluate(() => window.sim.ZONE);
+  await klavyeyleGit({ x: c.x, y: c.y, z: 70 });
+  await klavyeyleGit({ z: c.h / 2 }, 2);
+  await sayfa.keyboard.press('Space');
+  await sayfa.waitForFunction(ad => window.sim.durum().tutulan === ad, c.ad, { timeout: 3000 });
+  await klavyeyleGit({ z: 80 }); await klavyeyleGit({ y: Z.y, x: Z.x }, 8); await klavyeyleGit({ z: 45 });
+  await sayfa.keyboard.press('Space');
+  const indi = () => sayfa.waitForFunction(ad => { const d = window.sim.durum(); return d.tutulan === null && d.alanda === 1 && !d.cisimler.find(c => c.ad === ad).dusuyor; }, c.ad, { timeout: 5000 });
+  await indi();
+  await sayfa.click('#kaydetBtn');
+  const ilk = (await durum()).cisimler.find(o => o.ad === c.ad);
+  dogrula(/küpü taşı/.test(await sayfa.textContent('#kayitSec')), 'kayıt listede yok');
+
+  // cisimler karıştırılsa da tekrar, kaydın başındaki dizilişle başlar
+  await sayfa.keyboard.press('KeyN');
+  await sayfa.click('#oynatBtn');
+  dogrula((await durum()).oynuyor, 'tekrar başlamadı');
+  await sayfa.waitForFunction(() => !window.sim.durum().oynuyor, null, { timeout: 90000 });
+  await indi();
+  const son = (await durum()).cisimler.find(o => o.ad === c.ad);
+  const sapma = Math.hypot(son.x - ilk.x, son.y - ilk.y);
+  dogrula(sapma < 5, `tekrarda cisim ${sapma.toFixed(1)} mm uzağa kondu`);
+
+  // yön tuşu tekrarı hemen durdurur
+  await sayfa.click('#oynatBtn');
+  await sayfa.keyboard.press('KeyW', { delay: 100 });
+  dogrula(!(await durum()).oynuyor, 'yön tuşu tekrarı durdurmadı');
+
+  // kayıt sayfa yenilenince duruyor, silinince gidiyor
+  await sayfa.reload();
+  await sayfa.waitForFunction(() => window.sim && window.sim.durum().model !== 'yükleniyor', null, { timeout: 30000 });
+  dogrula(/küpü taşı/.test(await sayfa.textContent('#kayitSec')), 'kayıt yenilemeden sonra kayboldu');
+  sayfa.once('dialog', d => d.accept());
+  await sayfa.click('#silBtn');
+  dogrula(await sayfa.evaluate(() => localStorage.getItem('robotHareketleri') === '[]'), 'kayıt silinmedi');
+  return `${c.ad}: tekrardaki sapma ${sapma.toFixed(2)} mm`;
 });
 
 await adim('Vision ile Yönet düğmesi kamerayı açıyor ve el algılama modeli yükleniyor', async () => {
