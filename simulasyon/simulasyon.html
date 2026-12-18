@@ -31,6 +31,7 @@
   .wide.kayitta { background: #b3261e; border-color: #e0524a; }
   .alan { width: 100%; min-width: 0; margin-top: 6px; padding: 6px; font-size: 12px; color: #e6e8eb; background: #1b2027; border: 1px solid #3c444f; border-radius: 6px; }
   .ikili { display: flex; gap: 5px; }
+  .wide.dinliyor { background: #b3261e; border-color: #e0524a; }
   .wide.bagli { background: #1f6f43; border-color: #2a9d5c; }
   .mono { font-family: ui-monospace, monospace; font-size: 12px; }
   #skor.tamam { color: #4cd17f; font-weight: 600; }
@@ -86,9 +87,11 @@
   </div>
 
   <div>
-  <h2>VISION (KAMERA)</h2>
+  <h2>VISION VE SES</h2>
   <button class="wide vision" id="visionBtn">Vision ile Yönet</button>
-  <div class="not" id="visionNot">Kamera elinizi algılar; el hareketleriyle kol ve kıskaç yönetilir. Klavye de çalışmaya devam eder.</div>
+  <div class="not" id="visionNot">El hareketleriyle yönetin; klavye de çalışır.</div>
+  <button class="wide" id="sesBtn">🎤 Sesli Komut</button>
+  <div class="not" id="sesNot" aria-live="polite">"Kırmızı küpü yeşil alana koy"</div>
   </div>
 
   <div>
@@ -135,6 +138,7 @@
 
 <script src="kinematik.js"></script>
 <script src="el_kontrol.js"></script>
+<script src="sesli_komut.js"></script>
 <script src="robot_model.js"></script>
 <script type="module">
 import * as THREE from 'three';
@@ -318,7 +322,7 @@ function cisimleriDiz() {
     const m = mesh(s.geo(), M(RENKLER[i % RENKLER.length], { roughness: .35 }), scene, [x, s.h / 2, z]);
     m.name = `${s.ad}-${i}`;
     m.rotation.y = Math.random() * Math.PI;
-    m.userData = { w: s.w, h: s.h, dusuyor: false, vy: 0 };
+    m.userData = { w: s.w, h: s.h, renk: i % RENKLER.length, sekil: s.ad, dusuyor: false, vy: 0 };
     cisimler.push(m);
   }
 }
@@ -589,12 +593,154 @@ silBtn.onclick = () => {
 kayitSec.onchange = () => kayitSec.blur();
 ogretUi('Kaydet\'e basıp işi bir kez yapın; kol sonra kendi tekrarlar.');
 
+// ---- Sesli komut: cümleyi çöz, hareketi planla, tekrar mekanizmasıyla oynat ----
+const TASIMA_Z = 100, PLAN_HIZ = 100;   // mm, mm/s
+const sesBtn = el('sesBtn'), sesNot = el('sesNot');
+const cisimAdi = o => `${window.SesliKomut.RENK[o.userData.renk]} ${o.userData.sekil}`;
+
+// Yol: hedeften başlar; yatayda taban etrafında yay çizer (düz gidilse gövdeye çarpabilir)
+function yolKur() {
+  const kareler = [[0, hedef.x, hedef.y, hedef.z, Math.round(kiskacHedef)]];
+  const son = () => kareler.at(-1);
+  let olur = true;
+  const ekle = (x, y, z) => {
+    const [t, a, b, c, k] = son(), yol = Math.hypot(x - a, y - b, z - c);
+    if (yol < .01) return;
+    if (!window.Kinematik.ik(x, y, z)) { olur = false; return; }
+    kareler.push([t + yol / PLAN_HIZ * 1000, x, y, z, k]);
+  };
+  return {
+    dikey: z => ekle(son()[1], son()[2], z),
+    yatay: (x, y) => {
+      const [, a, b, z] = son(), r0 = Math.hypot(a, b), r1 = Math.hypot(x, y), y0 = Math.atan2(b, a), y1 = Math.atan2(y, x);
+      const n = Math.max(1, Math.ceil(Math.hypot(r1 - r0, (y1 - y0) * Math.max(r0, r1)) / 8));
+      for (let i = 1; i <= n; i++) { const r = r0 + (r1 - r0) * i / n, w = y0 + (y1 - y0) * i / n; ekle(r * Math.cos(w), r * Math.sin(w), z); }
+    },
+    kiskac: (k, ms = 900) => { const [t, x, y, z] = son(); kareler.push([t + 250, x, y, z, k], [t + 250 + ms, x, y, z, k]); },
+    bitir: () => (olur && kareler.length > 1 ? kareler : null),
+  };
+}
+function planOynat(kareler, ad) {
+  oynat = { t: 0, i: 0, kareler, ad };
+  ogretUi(`"${ad}" yapılıyor. Herhangi bir yön tuşu durdurur.`);
+}
+const alanda_ = (x, z) => Math.abs(x - ZONE.x) < ZONE.s / 2 && Math.abs(z - ZONE.z) < ZONE.s / 2;
+
+// Verilen cisimleri sırayla yeşil alanın boş yerlerine koyar; koy=false ise yalnız kaldırır
+function tasimaPlani(liste, koy) {
+  const yol = yolKur();
+  const dolu = cisimler.filter(o => o !== tutulan && alanda_(o.position.x, o.position.z)).map(o => [o.position.x, -o.position.z]);
+  for (const o of liste) {
+    yol.dikey(TASIMA_Z);
+    if (o !== tutulan) {
+      yol.kiskac(100, 100);
+      yol.yatay(o.position.x, -o.position.z);
+      yol.dikey(o.position.y);
+      yol.kiskac(0);
+      yol.dikey(TASIMA_Z);
+    }
+    if (!koy) continue;
+    const yer = [0, 26, -26].flatMap(dx => [0, 26, -26].map(dy => [ZONE.x + dx, -ZONE.z + dy])).find(([x, y]) => dolu.every(([a, b]) => Math.hypot(a - x, b - y) > 22));
+    if (!yer) return null;
+    dolu.push(yer);
+    yol.yatay(...yer);
+    yol.dikey(o.userData.h / 2 + 2);
+    yol.kiskac(100, 600);
+    yol.dikey(TASIMA_Z);
+  }
+  return yol.bitir();
+}
+
+// Komutu uygular, kullanıcıya gösterilecek yanıtı döndürür
+function komutUygula(cumle) {
+  const k = window.SesliKomut.coz(cumle, kayitlar.map(a => a.ad));
+  if (!k) return null;
+  oynatDurdur();   // yeni komut öncekinin yerine geçer
+  if (k.tip === 'dur') { aktif.clear(); return 'Durdum.'; }
+  if (k.tip === 'sifirla') { sifirla(); return 'Ev konumuna dönüyorum.'; }
+  if (k.tip === 'ac') { kiskacHedef = 100; return 'Kıskacı açtım.'; }
+  if (k.tip === 'kapat') { kiskacHedef = 0; return 'Kıskacı kapattım.'; }
+  if (k.tip === 'oynat') {
+    if (kayit) return 'Önce kaydı bitirin.';
+    kayitSec.selectedIndex = k.i; oynatBaslat();
+    return `"${kayitlar[k.i].ad}" hareketini yapıyorum.`;
+  }
+  if (k.tip === 'yon') {
+    const [ax, i] = { yukari: ['z', 1], asagi: ['z', -1], sol: ['y', 1], sag: ['y', -1], ileri: ['x', 1], geri: ['x', -1] }[k.yon];
+    const c = { ...hedef }, kareler = [[0, c.x, c.y, c.z, Math.round(kiskacHedef)]];
+    let yol = 0;
+    for (; yol < k.mm; ) {   // sınıra kadar 5 mm'lik adımlarla
+      const a = Math.min(5, k.mm - yol); c[ax] += i * a;
+      if (!window.Kinematik.ik(c.x, c.y, c.z)) break;
+      yol += a; kareler.push([yol / PLAN_HIZ * 1000, c.x, c.y, c.z, kareler[0][4]]);
+    }
+    if (!yol) return 'O yöne daha fazla gidemiyorum.';
+    planOynat(kareler, 'hareket');
+    return yol < k.mm ? `Sınıra kadar ${yol.toFixed(0)} mm gidiyorum.` : `${yol.toFixed(0)} mm gidiyorum.`;
+  }
+  if (cisimler.some(o => o.userData.dusuyor)) return 'Cisim düşüyor, bir saniye sonra tekrar söyleyin.';
+  const uyar = o => (k.renk == null || o.userData.renk === k.renk) && (k.sekil == null || o.userData.sekil === k.sekil);
+  if (k.tip === 'hepsi') {
+    const liste = cisimler.filter(o => o !== tutulan && !alanda_(o.position.x, o.position.z));
+    if (tutulan) liste.unshift(tutulan);
+    if (!liste.length) return 'Hepsi zaten yeşil alanda.';
+    const plan = tasimaPlani(liste, true);
+    if (!plan) return 'Hepsini taşıyamıyorum: yer yok veya bir cisme uzanamıyorum.';
+    planOynat(plan, 'hepsini taşı');
+    return `${liste.length} cismi yeşil alana taşıyorum.`;
+  }
+  // al / tasi
+  if (tutulan && !uyar(tutulan)) return `Elimde ${cisimAdi(tutulan)} var, önce "bırak" deyin.`;
+  if (!tutulan && k.renk == null && !k.sekil) return 'Elimde cisim yok. Hangi cisim?';
+  const adaylar = tutulan ? [tutulan] : cisimler.filter(uyar).filter(o => k.tip === 'al' || !alanda_(o.position.x, o.position.z));
+  if (!adaylar.length) return cisimler.some(uyar) ? 'O cisim zaten yeşil alanda.' : 'Öyle bir cisim göremiyorum.';
+  if (adaylar.length > 1) return `Hangisi: ${adaylar.map(cisimAdi).join(', ')}?`;
+  const o = adaylar[0];
+  if (k.tip === 'al' && o === tutulan) return `${cisimAdi(o)} zaten elimde.`;
+  const plan = tasimaPlani([o], k.tip === 'tasi');
+  if (!plan) return `${cisimAdi(o)} için yol bulamadım.`;
+  planOynat(plan, cisimAdi(o));
+  return k.tip === 'al' ? `${cisimAdi(o)} alınıyor.` : `${cisimAdi(o)} yeşil alana taşınıyor.`;
+}
+
+const Tanima = window.SpeechRecognition || window.webkitSpeechRecognition;
+let tanima = null;   // açıkken tanıyıcı
+function sesKapat(not = 'Dinleme kapalı.') {
+  const t = tanima; tanima = null; t?.stop();
+  sesBtn.textContent = '🎤 Sesli Komut'; sesBtn.classList.remove('dinliyor');
+  sesNot.textContent = not;
+}
+function sesAc() {
+  if (!Tanima) { sesNot.textContent = 'Bu tarayıcı ses tanımıyor. Chrome kullanın.'; return; }
+  const t = tanima = new Tanima();
+  Object.assign(t, { lang: 'tr-TR', continuous: true, interimResults: true, maxAlternatives: 3 });
+  t.onresult = e => {
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const r = e.results[i], secenek = [...r].map(a => a.transcript);
+      // "dur" cümlenin bitmesini beklemez
+      if (!r.isFinal) { if (oynat && window.SesliKomut.coz(secenek[0])?.tip === 'dur') sesNot.textContent = `"${secenek[0].trim()}" → ${komutUygula('dur')}`; continue; }
+      const anlasilan = secenek.find(s => window.SesliKomut.coz(s, kayitlar.map(a => a.ad))) ?? secenek[0];
+      sesNot.textContent = `"${anlasilan.trim()}" → ${komutUygula(anlasilan) ?? 'Anlamadım.'}`;
+    }
+  };
+  t.onerror = e => {
+    if (e.error === 'no-speech' || e.error === 'aborted') return;
+    sesKapat(e.error === 'not-allowed' ? 'Mikrofon izni verilmedi.' : e.error === 'network' ? 'Ses tanıma için internet gerekir.' : 'Ses tanıma hatası: ' + e.error);
+  };
+  t.onend = () => { if (tanima === t) t.start(); };   // Chrome sessizlikte kapatır, dinleme sürsün
+  t.start();
+  sesBtn.textContent = '■ Dinliyorum (kapat)'; sesBtn.classList.add('dinliyor');
+  sesNot.textContent = 'Komut söyleyin. Chrome sesi yazıya çevirmek için Google\'a gönderir.';
+}
+sesBtn.onclick = () => { sesBtn.blur(); tanima ? sesKapat() : sesAc(); };
+
 // ---- Döngü ----
 const v = new THREE.Vector3();
 const clock = new THREE.Clock();
-let hudT = 0, alanda = 0;
+let hudT = 0, alanda = 0, simZaman = 0;   // simZaman: simülasyonun kendi saati (ms)
 
 function guncelle(dt, now) {
+  simZaman += dt * 1000;
   // 1) Hedef konumu: hız tuşlara göre yumuşakça artar/azalır (ivmeli hareket).
   //    Her eksen ayrı denenir; sınıra gelince o eksen durur, diğerleri kaymaya devam eder.
   const yon = {
@@ -731,7 +877,7 @@ window.sim = {
   durum: () => ({
     model: modelDurumu, ikIter: cozum.iter, cozum: { ...cozum }, hedef: { ...hedef }, hiz: { ...hiz }, eklem: { ...eklem }, kiskac,
     tutulan: tutulan ? tutulan.name : null, alanda, toplam: cisimler.length,
-    arduinoMesaji: arduinoMesaji(), kayitta: !!kayit, oynuyor: !!oynat,
+    arduinoMesaji: arduinoMesaji(), zaman: simZaman, kayitta: !!kayit, oynuyor: !!oynat,
     kiskacMerkezi: (() => { R.bilek.updateWorldMatrix(true, false); const u = R.bilek.localToWorld(new THREE.Vector3(G * R.birim, 0, 0)); return { x: u.x, y: -u.z, z: u.y }; })(),
     cisimler: cisimler.map(o => { const p = o.getWorldPosition(new THREE.Vector3());
       return { ad: o.name, x: p.x, y: -p.z, z: p.y, w: o.userData.w, h: o.userData.h, dusuyor: o.userData.dusuyor }; }),

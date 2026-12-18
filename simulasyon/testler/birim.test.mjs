@@ -354,3 +354,35 @@ test('vision: yumrukken el bir an kaybolsa da el açılınca kıskaç açılıyo
   for (const el of [...Array(EL.KAYIP_KARE + 2).fill(null), ...Array(8).fill(sahteEl({ aci: 135 }))]) olaylar.push(d.kare(el).kiskac);
   assert.deepEqual(olaylar.filter(Boolean), ['ac']);
 });
+
+// ---------------- Sesli komut ----------------
+const SES = createRequire(import.meta.url)(join(KOK, 'sesli_komut.js'));
+
+test('ses: Türkçe cümleler doğru komuta çevriliyor', () => {
+  for (const [cumle, beklenen] of [
+    ['Kırmızı küpü yeşil alana koy.', { tip: 'tasi', renk: 0, sekil: 'küp' }],
+    ['yeşil topu yeşil alana götür', { tip: 'tasi', renk: 2, sekil: 'top' }],
+    ['MAVİ SİLİNDİRİ AL', { tip: 'al', renk: 1, sekil: 'silindir' }],
+    ['sarı olanı taşı', { tip: 'tasi', renk: 3, sekil: null }],
+    ['yeşil alana koy', { tip: 'tasi', renk: null, sekil: null }],
+    ['hepsini yeşil alana koy', { tip: 'hepsi' }], ['bütün cisimleri topla', { tip: 'hepsi' }],
+    ['beş santim yukarı çık', { tip: 'yon', yon: 'yukari', mm: 50 }], ['sağa 30 milimetre git', { tip: 'yon', yon: 'sag', mm: 30 }],
+    ['sola git', { tip: 'yon', yon: 'sol', mm: 40 }],
+    ['bırak', { tip: 'ac' }], ['kıskacı kapat', { tip: 'kapat' }], ['başa dön', { tip: 'sifirla' }],
+    ['tamam dur artık', { tip: 'dur' }], ['kırmızı küpü bırakma dur', { tip: 'dur' }],
+    ['bugün hava çok güzel', null], ['kırmızı küp', null], ['', null],
+  ]) assert.deepEqual(SES.coz(cumle), beklenen, cumle);
+});
+
+test('ses: öğretilmiş hareket adıyla çağrılıyor, uzun ad öncelikli', () => {
+  const adlar = ['Küpü taşı', 'küpü taşı hızlı', 'el salla'];
+  assert.deepEqual(SES.coz('küpü taşı', adlar), { tip: 'oynat', i: 0 });
+  assert.deepEqual(SES.coz('Küpü taşı hızlı!', adlar), { tip: 'oynat', i: 1 });
+  assert.deepEqual(SES.coz('şimdi el salla', adlar), { tip: 'oynat', i: 2 });
+  assert.deepEqual(SES.coz('el salla ama dur', adlar), { tip: 'dur' });
+});
+
+test('ses: renk adları simülasyondaki renk sayısıyla eşleşiyor', () => {
+  const html = readFileSync(join(KOK, 'simulasyon.html'), 'utf8');
+  assert.equal(html.match(/const RENKLER = \[([^\]]+)\]/)[1].split(',').length, SES.RENK.length);
+});
