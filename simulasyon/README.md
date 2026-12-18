@@ -16,14 +16,15 @@ Klavyeyle veya kamerayla (el hareketleri) yönetilen 4 eksenli (taban, omuz, dir
 2. [İndirme ve gereksinimler](#indirme-ve-gereksinimler)
 3. [Simülasyonu kullanma](#simülasyonu-kullanma)
 4. [Vision ile yönetme (el hareketleri)](#vision-ile-yönetme-el-hareketleri)
-5. [Arduino kurulumu](#arduino-kurulumu)
-6. [Simülasyon ile Arduino'yu bağlama](#simülasyon-ile-arduinoyu-bağlama)
-7. [Testler](#testler)
-8. [Robot modelini değiştirme (Blender)](#robot-modelini-değiştirme-blender)
-9. [Teknik ayrıntılar](#teknik-ayrıntılar)
-10. [Sorun giderme](#sorun-giderme)
-11. [Karşılaştığımız sorunlar ve çözümleri](#karşılaştığımız-sorunlar-ve-çözümleri)
-12. [Proje geçmişi: ne yaptık](#proje-geçmişi-ne-yaptık)
+5. [Göster, öğrensin](#göster-öğrensin)
+6. [Arduino kurulumu](#arduino-kurulumu)
+7. [Simülasyon ile Arduino'yu bağlama](#simülasyon-ile-arduinoyu-bağlama)
+8. [Testler](#testler)
+9. [Robot modelini değiştirme (Blender)](#robot-modelini-değiştirme-blender)
+10. [Teknik ayrıntılar](#teknik-ayrıntılar)
+11. [Sorun giderme](#sorun-giderme)
+12. [Karşılaştığımız sorunlar ve çözümleri](#karşılaştığımız-sorunlar-ve-çözümleri)
+13. [Proje geçmişi: ne yaptık](#proje-geçmişi-ne-yaptık)
 
 ---
 
@@ -150,6 +151,28 @@ Vision açıkken kamera paneli (sahte test kamerasıyla):
 
 ---
 
+## Göster, öğrensin
+
+Kola bir işi bir kez yaptırırsınız, o da kaydedip kendi başına tekrarlar.
+
+![Göster, öğrensin: öğretme ve tekrar](../gorseller/ogret.gif)
+
+Tam hızda video: [ogret.mp4](../gorseller/ogret.mp4)
+
+1. Üst panelde harekete bir ad yazıp **Kaydet**'e basın. Kol ev konumuna gider.
+2. İşi el hareketleriyle, klavyeyle veya ekran tuşlarıyla yapın, sonra **Bitir**'e basın.
+3. Listeden hareketi seçip **Tekrarla**'ya basın. Simülasyonda cisimler kaydın başındaki yerlerine döner ve kol işi tekrarlar. Arduino bağlıysa gerçek kol da aynı hareketi yapar.
+
+- Tekrar sırasında **herhangi bir yön tuşu** hareketi hemen durdurur; kıskaçtaki cisim düşmez.
+- Kayıtlar tarayıcıda saklanır, sayfa kapansa da silinmez. Bir kayıt en fazla 3 dakika sürer.
+- Gerçek kolda cismi siz başlangıç yerine koymalısınız: kol cismi görmez, yalnızca öğrendiği yolu izler. İlk denemede kolun çevresini boş tutun.
+
+![Öğretme adımları](../gorseller/ogret_adimlar.png)
+
+Videoda kamera yerine el fotoğrafları verildi ve el gerçek MediaPipe algılamasıyla tanındı. Cismin ve yeşil alanın üstüne son yaklaşma klavyeyle yapıldı.
+
+---
+
 ## Arduino kurulumu
 
 ### Bağlantılar (Arduino Uno / Nano)
@@ -244,13 +267,14 @@ npm test
 - Blender modelinin eklem hiyerarşisi ve ölçüleri kinematikle uyumlu.
 - Vision jest tanıma: yukarı/aşağı/sol/sağ el yönleri, yaklaştırma/uzaklaştırma, yumrukla tutma ve taşıma, kalibrasyon, titreşim süzme. Yönler gerçek el fotoğraflarından ölçülen noktalarla da sınanır.
 
-**Tarayıcı testleri (15 adet)** gerçek Chromium'da çalışır:
+**Tarayıcı testleri (16 adet)** gerçek Chromium'da çalışır:
 - Sayfa hatasız açılıyor ve Blender modeli yükleniyor.
 - 3D modeldeki kıskaç, hesaplanan noktayla örtüşüyor.
 - Her tuş doğru eksende hareket ettiriyor ve hareket yumuşak.
 - Robot klavyeyle sürülüp bir cisim yeşil alana taşınıyor. Bu sırada sadece paneldeki yol tarifi takip ediliyor.
 - Ekran tuşları çalışıyor.
 - Sentetik el hareketleriyle kol doğru eksende gidiyor, cisim yumrukla tutulup taşınıyor ve bırakılıyor; vision açıkken klavye de çalışıyor.
+- Göster, öğrensin: öğretilen taşıma 5 mm'den az sapmayla tekrarlanıyor, yön tuşu tekrarı durduruyor, kayıt sayfa yenilenince duruyor.
 - "Vision ile Yönet" düğmesi (sahte kamerayla) kamerayı açıyor ve el algılama modeli yükleniyor.
 - Test sonunda `testler/ekran_goruntusu.png` kaydediliyor.
 
@@ -369,3 +393,4 @@ Kıskacın her zaman yatay kalmasını θ4 = −(θ2+θ3) kısıtı sağlar.
 7. **Kullanım kolaylığı:** Masaya yön okları, cisim tutarken yeşil alana yol tarifi ve alan üstündeyken parlama eklendi.
 8. **Vision ile yönetme:** Kamera ve MediaPipe el algılama ile jest tanıma eklendi. Referans el fotoğraflarındaki hareketler (yukarı, aşağı, sola, sağa bakan açık el, kameraya yaklaşan el, yumruk) robot komutlarına çevrildi; yumrukla tutup taşıma ve el açınca bırakma eklendi. Klavye kontrolü aynen çalışıyor.
 9. **El algılama iyileştirildi:** Yön hesabı ve kıskaç bırakma düzeltildi, gerçek el fotoğraflarıyla test eklendi, panel üste alındı. Ayrıntılar: [Karşılaştığımız sorunlar ve çözümleri](#karşılaştığımız-sorunlar-ve-çözümleri).
+10. **Göster, öğrensin:** Kola bir iş bir kez gösteriliyor, kol kaydedip kendi başına tekrarlıyor.

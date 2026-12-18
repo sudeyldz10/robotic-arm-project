@@ -19,6 +19,10 @@ El hareketleriyle yönetme (gerçek el fotoğraflarıyla test):
 
 ![El hareketleri ve robotun tepkisi](gorseller/vision_el_hareketleri.png)
 
+**Göster, öğrensin:** Kola bir işi bir kez gösterirsiniz, kol kaydedip kendi başına tekrarlar ([ayrıntılar](simulasyon/README.md#göster-öğrensin)).
+
+![Göster, öğrensin](gorseller/ogret.gif)
+
 Yaşadığımız sorunlar ve nasıl çözdüğümüz, önce/sonra görselleriyle: [Karşılaştığımız sorunlar](simulasyon/README.md#karşılaştığımız-sorunlar-ve-çözümleri)
 
 ## Arduino ve breadboard bağlantısı (simülasyon / potansiyometre kodu)
