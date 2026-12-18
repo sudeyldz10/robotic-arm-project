@@ -23,6 +23,10 @@ El hareketleriyle yönetme (gerçek el fotoğraflarıyla test):
 
 ![Göster, öğrensin](gorseller/ogret.gif)
 
+**Sesli komut:** "Kırmızı küpü yeşil alana koy" deyince kol cismi bulup taşır ([ayrıntılar](simulasyon/README.md#sesli-komut)).
+
+![Sesli komut](gorseller/ses.gif)
+
 Yaşadığımız sorunlar ve nasıl çözdüğümüz, önce/sonra görselleri ve [yan yana videosuyla](gorseller/hatali_dogru.mp4): [Karşılaştığımız sorunlar](simulasyon/README.md#karşılaştığımız-sorunlar-ve-çözümleri)
 
 ## Arduino ve breadboard bağlantısı (simülasyon / potansiyometre kodu)

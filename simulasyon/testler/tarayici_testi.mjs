@@ -15,13 +15,18 @@ async function adim(ad, fn) {
   try { const not = await fn(); sonuclar.push(`✔ ${ad}${not ? ' — ' + not : ''} (${Date.now() - t} ms)`); }
   catch (e) { hataVar = true; sonuclar.push(`✖ ${ad}\n    ${e.message}`); }
 }
-const bekle = ms => new Promise(r => setTimeout(r, ms));
+// Simülasyonun kendi saatiyle bekler: yavaş bilgisayarda (20 FPS altı) simülasyon gerçek zamanın gerisinde kalır
+const bekle = async ms => {
+  const bitis = (await durum()).zaman + ms;
+  await sayfa.waitForFunction(b => window.sim.durum().zaman >= b, bitis, { timeout: ms * 10 + 5000 });
+};
 function dogrula(kosul, mesaj) { if (!kosul) throw new Error(mesaj); }
 
 // Sahte kamera: Vision düğmesi gerçek kamera izni sormadan test edilir
 const tarayici = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader',
   '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
 const sayfa = await tarayici.newPage({ viewport: { width: 1280, height: 800 } });
+await sayfa.addInitScript(() => { window.SpeechRecognition = class { constructor() { window.__tanima = this; } start() {} stop() {} }; });
 const hatalar = [];
 sayfa.on('pageerror', e => hatalar.push(e.message));
 sayfa.on('console', m => { if (m.type() === 'error') hatalar.push(m.text()); });
@@ -323,6 +328,43 @@ await adim('Göster, öğrensin: öğretilen taşıma aynen tekrarlanıyor, yeni
   await sayfa.click('#silBtn');
   dogrula(await sayfa.evaluate(() => localStorage.getItem('robotHareketleri') === '[]'), 'kayıt silinmedi');
   return `${c.ad}: tekrardaki sapma ${sapma.toFixed(2)} mm`;
+});
+
+await adim('Sesli komut: söylenen cisim taşınıyor, "dur" anında durduruyor, hepsi yeşil alana sığıyor', async () => {
+  // Mikrofon yerine sahte tanıyıcı: cümleler gerçek tanıyıcının olaylarıyla gelir
+  const soyle = (cumle, isFinal = true) => sayfa.evaluate(([c, f]) => {
+    const r = Object.assign([{ transcript: c }], { isFinal: f });
+    window.__tanima.onresult({ resultIndex: 0, results: [r] });
+    return document.getElementById('sesNot').textContent;
+  }, [cumle, isFinal]);
+  const bitti = ms => sayfa.waitForFunction(() => { const d = window.sim.durum(); return !d.oynuyor && d.cisimler.every(c => !c.dusuyor); }, null, { timeout: ms });
+  await sayfa.keyboard.press('KeyN'); await sayfa.keyboard.press('KeyV');
+  await sayfa.click('#sesBtn');
+  dogrula(/Dinliyorum/.test(await sayfa.textContent('#sesBtn')), 'dinleme açılmadı');
+  dogrula(/Anlamadım/.test(await soyle('bugün hava çok güzel')), 'anlamsız cümle kabul edildi');
+  dogrula(/Hangisi/.test(await soyle('küpü al')), 'birden çok küp varken sormadı');
+
+  await soyle('mavi silindiri yeşil alana koy');
+  await bitti(40000);
+  let d = await durum();
+  dogrula(d.alanda === 1, `alanda ${d.alanda} cisim var`);
+  const Z = await sayfa.evaluate(() => window.sim.ZONE), mavi = d.cisimler.find(c => c.ad === 'silindir-1');
+  dogrula(Math.abs(mavi.x - Z.x) < Z.s / 2 && Math.abs(mavi.y - Z.y) < Z.s / 2, 'taşınan cisim mavi silindir değil');
+
+  await soyle('kırmızı küpü al');
+  await sayfa.waitForFunction(() => window.sim.durum().tutulan === 'küp-0', null, { timeout: 20000 });
+  await soyle('dur', false);                                         // cümle bitmeden
+  d = await durum();
+  dogrula(!d.oynuyor && d.tutulan === 'küp-0', '"dur" durdurmadı ya da cisim düştü');
+
+  await soyle('hepsini yeşil alana koy');                            // eldeki küpten devam eder
+  await bitti(150000);
+  d = await durum();
+  dogrula(d.alanda === 7 && d.tutulan === null, `alanda ${d.alanda}/7`);
+  await sayfa.screenshot({ path: join(KOK, 'testler', 'ses_ekran_goruntusu.png') });
+  await sayfa.click('#sesBtn');
+  dogrula(/Sesli Komut/.test(await sayfa.textContent('#sesBtn')), 'dinleme kapanmadı');
+  return '7/7 cisim sesli komutla taşındı';
 });
 
 await adim('Vision ile Yönet düğmesi kamerayı açıyor ve el algılama modeli yükleniyor', async () => {
