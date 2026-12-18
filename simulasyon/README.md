@@ -137,7 +137,7 @@ Aynı komutlar paneldeki **ekran tuşlarıyla** da verilebilir.
 
 **Örnek: cisim taşıma.** Açık elle cismin üstüne gidip aşağı indirin, yumruk yapın (cisim tutulur), yumruğu yukarı kaydırıp kaldırın, sonra yumruğu sola/sağa kaydırarak yeşil alana götürün ve elinizi açarak bırakın.
 
-**Test sırasında ekran görüntüleri** (mor el, testin ürettiği yapay eldir):
+**El fotoğraflarıyla test görüntüleri.** Fotoğraflar kamera görüntüsü yerine verildi, mor çizgiler MediaPipe'ın bulduğu noktalardır. "Sağa" karesi sola bakan fotoğrafın aynasıdır. Yumruk fotoğrafında el algılanamadığı için o iki karede el noktalarını test verdi.
 
 ![El hareketleri ve robotun tepkisi](../gorseller/vision_el_hareketleri.png)
 
