@@ -137,6 +137,14 @@ Aynı komutlar paneldeki **ekran tuşlarıyla** da verilebilir.
 
 **Örnek: cisim taşıma.** Açık elle cismin üstüne gidip aşağı indirin, yumruk yapın (cisim tutulur), yumruğu yukarı kaydırıp kaldırın, sonra yumruğu sola/sağa kaydırarak yeşil alana götürün ve elinizi açarak bırakın.
 
+**Test sırasında ekran görüntüleri** (mor el, testin ürettiği yapay eldir):
+
+![El hareketleri ve robotun tepkisi](../gorseller/vision_el_hareketleri.png)
+
+Vision açıkken kamera paneli (sahte test kamerasıyla):
+
+![Vision kamera paneli](testler/vision_ekran_goruntusu.png)
+
 ---
 
 ## Arduino kurulumu
