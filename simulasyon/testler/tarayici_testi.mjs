@@ -4,6 +4,7 @@
 import { chromium } from 'playwright';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { sahteEl } from './sahte_el.mjs';
 
 const KOK = join(dirname(fileURLToPath(import.meta.url)), '..');
 const URL = pathToFileURL(join(KOK, 'simulasyon.html')).href;
@@ -17,7 +18,9 @@ async function adim(ad, fn) {
 const bekle = ms => new Promise(r => setTimeout(r, ms));
 function dogrula(kosul, mesaj) { if (!kosul) throw new Error(mesaj); }
 
-const tarayici = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+// Sahte kamera: Vision düğmesi gerçek kamera izni sormadan test edilir
+const tarayici = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader',
+  '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
 const sayfa = await tarayici.newPage({ viewport: { width: 1280, height: 800 } });
 const hatalar = [];
 sayfa.on('pageerror', e => hatalar.push(e.message));
@@ -211,6 +214,78 @@ await adim('Ekran tuşları (fare) çalışıyor', async () => {
   dogrula(fark > 15, `Yukarı düğmesi z'yi ${fark.toFixed(1)} mm değiştirdi`);
   await sayfa.click('#sifirla'); await bekle(1200);
   dogrula((await durum()).hedef.z === 110, 'Sıfırla düğmesi çalışmadı');
+});
+
+// Vision: sentetik el noktaları, gerçek kameradaki gibi saniyede ~30 kare beslenir
+const elGoster = el => sayfa.evaluate(lm => {
+  clearInterval(window.__vi);
+  window.__vi = setInterval(() => window.sim.visionIsle(lm, 640, 480), 33);
+}, el);
+// el kadrajdan çıktı: birkaç boş kare sonra kol durur
+const elDurdur = () => sayfa.evaluate(() => { clearInterval(window.__vi); for (let i = 0; i < 10; i++) window.sim.visionIsle(null, 640, 480); });
+
+await adim('Vision: el hareketleri kolu doğru eksende hareket ettiriyor', async () => {
+  await sayfa.keyboard.press('KeyV'); await bekle(1200);
+  await sayfa.evaluate(() => window.sim.visionSifirla());
+  await elGoster(sahteEl({ aci: 135 })); await bekle(800);           // kalibrasyon (çapraz el, kol durur)
+  const kontroller = [[{ aci: 90 }, 'z', +1, 'Yukarı'], [{ aci: -90 }, 'z', -1, 'Aşağı'], [{ aci: 180 }, 'y', +1, 'Sola'],
+                      [{ aci: 0 }, 'y', -1, 'Sağa'], [{ aci: 90, boy: 145 }, 'x', +1, 'İleri'], [{ aci: 90, boy: 65 }, 'x', -1, 'Geri']];
+  for (const [el, ax, isaret, ad] of kontroller) {
+    const once = (await durum()).hedef;
+    await elGoster(sahteEl(el)); await bekle(500);
+    await elGoster(sahteEl({ aci: 135 })); await bekle(700);       // dur
+    const sonra = await durum();
+    const fark = (sonra.hedef[ax] - once[ax]) * isaret;
+    dogrula(fark > 15, `${ad}: ${ax} ekseninde ${fark.toFixed(1)} mm`);
+    for (const diger of ['x', 'y', 'z'].filter(a => a !== ax))
+      dogrula(Math.abs(sonra.hedef[diger] - once[diger]) < 0.01, `${ad} ${diger} eksenini de oynattı`);
+    dogrula(Math.abs(sonra.hiz[ax]) < 1, `${ad}: el çevrilince durmadı`);
+    dogrula((await sayfa.textContent('#jest')) === 'Dur', 'panelde jest yazmıyor');
+  }
+  await elDurdur();
+});
+
+await adim('Vision açıkken klavye de çalışıyor', async () => {
+  await elGoster(sahteEl({ aci: 90 }));                             // vision: yukarı
+  const once = (await durum()).hedef;
+  await sayfa.keyboard.down('KeyR'); await bekle(500); await sayfa.keyboard.up('KeyR');   // klavye: ileri
+  await elDurdur(); await bekle(700);
+  const sonra = (await durum()).hedef;
+  dogrula(sonra.z - once.z > 15 && sonra.x - once.x > 15, `x +${(sonra.x - once.x).toFixed(1)}, z +${(sonra.z - once.z).toFixed(1)}`);
+});
+
+await adim('Vision: yumrukla cismi tut, yumruğu kaydırarak taşı, eli açıp bırak', async () => {
+  await sayfa.keyboard.press('KeyN'); await sayfa.keyboard.press('KeyV'); await bekle(1200);
+  const d0 = await durum();
+  const c = d0.cisimler.filter(c => c.x > 100).sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))[0];
+  await klavyeyleGit({ x: c.x, y: c.y, z: 70 });
+  await klavyeyleGit({ x: c.x, y: c.y, z: c.h / 2 }, 2);
+  await bekle(700);
+  await elGoster(sahteEl({ yumruk: true })); await bekle(900);
+  let d = await durum();
+  dogrula(d.tutulan === c.ad, `tutulan: ${d.tutulan}`);
+  await elGoster(sahteEl({ yumruk: true, merkez: [320, 280] })); await bekle(600);   // yumruk yukarı kaydı
+  await elGoster(sahteEl({ yumruk: true })); await bekle(700);
+  d = await durum();
+  dogrula(d.tutulan === c.ad && d.hedef.z > c.h / 2 + 30, `cisim kaldırılmadı (z=${d.hedef.z.toFixed(1)})`);
+  await elGoster(sahteEl({ aci: 135 })); await bekle(1500);                         // el açıldı: bırak
+  d = await durum();
+  dogrula(d.tutulan === null && d.kiskac > 90, `bırakılmadı (kıskaç %${d.kiskac.toFixed(0)})`);
+  await elDurdur();
+  return `${c.ad} el hareketiyle tutulup bırakıldı`;
+});
+
+await adim('Vision ile Yönet düğmesi kamerayı açıyor ve el algılama modeli yükleniyor', async () => {
+  await sayfa.click('#visionBtn');
+  await sayfa.waitForFunction(() => /Vision açık/.test(document.getElementById('visionBtn').textContent)
+    || /başlatılamadı|izni/.test(document.getElementById('visionNot').textContent), null, { timeout: 60000 });
+  dogrula(/Vision açık/.test(await sayfa.textContent('#visionBtn')), await sayfa.textContent('#visionNot'));
+  dogrula(await sayfa.isVisible('#kamera'), 'kamera paneli görünmüyor');
+  await sayfa.waitForFunction(() => /Elinizi kameraya gösterin/.test(document.getElementById('jest').textContent), null, { timeout: 10000 });
+  await sayfa.screenshot({ path: join(KOK, 'testler', 'vision_ekran_goruntusu.png') });
+  await sayfa.click('#kameraKapat');
+  dogrula(!(await sayfa.isVisible('#kamera')), 'kamera kapanmadı');
+  return 'sahte kamerada el yok, kol duruyor';
 });
 
 await adim('Test sonunda da konsolda hata yok', async () => { dogrula(hatalar.length === 0, hatalar.join(' | ')); });

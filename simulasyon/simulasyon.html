@@ -7,12 +7,17 @@
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; overflow: hidden; font-family: system-ui, -apple-system, sans-serif; background: #1b1e23; color: #e6e8eb; }
-  #panel { position: absolute; top: 12px; left: 12px; width: 290px; background: rgba(18, 20, 24, .9);
-           border: 1px solid #2e333b; border-radius: 10px; padding: 14px 16px; font-size: 13px; line-height: 1.45; }
-  h1 { font-size: 15px; margin: 0 0 10px; font-weight: 600; }
-  h2 { font-size: 12px; margin: 12px 0 6px; color: #9aa3ad; font-weight: 600; }
+  /* Panel üstte, kamera onun altında sağda; aradaki boşluk fareyi 3D sahneye geçirir */
+  #ust { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; flex-direction: column;
+         align-items: flex-end; gap: 10px; pointer-events: none; }
+  #ust > * { pointer-events: auto; }
+  #panel { width: 100%; background: rgba(18, 20, 24, .9); border: 1px solid #2e333b; border-radius: 10px;
+           padding: 10px 16px; font-size: 12px; line-height: 1.4;
+           display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 22px; }
+  h1 { font-size: 15px; margin: 0 0 4px; font-weight: 600; }
+  h2 { font-size: 12px; margin: 0 0 6px; color: #9aa3ad; font-weight: 600; }
   table { border-collapse: collapse; width: 100%; }
-  td { padding: 2px 0; }
+  td { padding: 1px 0; white-space: nowrap; }
   td:last-child { text-align: right; }
   kbd { background: #2c323b; border: 1px solid #454d58; border-bottom-width: 2px; border-radius: 4px;
         padding: 0 5px; font: 11px/1.6 ui-monospace, monospace; }
@@ -27,6 +32,16 @@
   #ipucu { color: #f2c14e; margin-top: 4px; min-height: 1.45em; }
   #ipucu.ustunde { color: #4cd17f; }
   .not { color: #8a929c; font-size: 11px; margin-top: 6px; }
+  .wide.vision.acik { background: #6a3fb5; border-color: #8f63dd; }
+  #kamera { width: 340px; background: rgba(18, 20, 24, .92);
+            border: 1px solid #2e333b; border-radius: 10px; padding: 10px; font-size: 12px; display: none; }
+  #kamera.acik { display: block; }
+  #kameraKutu { position: relative; width: 320px; height: 240px; border-radius: 6px; overflow: hidden; background: #000; }
+  #kameraKutu video, #kameraKutu canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+  #jest { font-size: 15px; font-weight: 600; margin: 8px 0 2px; color: #c9a6ff; }
+  #kamera table td { padding: 1px 0; color: #b8c0c8; }
+  #kamera .yan { display: flex; gap: 6px; margin-top: 6px; }
+  #kamera .yan .wide { margin-top: 0; padding: 6px; }
 </style>
 <script type="importmap">
 { "imports": {
@@ -36,7 +51,9 @@
 </script>
 </head>
 <body>
+<div id="ust">
 <div id="panel">
+  <div>
   <h1>4 DOF Robot Kol</h1>
   <table>
     <tr><td>Yukarı / Aşağı</td><td><kbd>W</kbd> <kbd>S</kbd></td></tr>
@@ -46,7 +63,9 @@
     <tr><td>Sıfırla (ev konumu)</td><td><kbd>V</kbd></td></tr>
     <tr><td>Cisimleri yeniden diz</td><td><kbd>N</kbd></td></tr>
   </table>
+  </div>
 
+  <div>
   <h2>EKRAN TUŞLARI</h2>
   <div class="pad">
     <button data-act="yukari">Yukarı</button>
@@ -59,20 +78,50 @@
     <button data-act="kapat">Kapat</button>
   </div>
   <button class="wide" id="sifirla">Sıfırla</button>
+  </div>
 
+  <div>
+  <h2>VISION (KAMERA)</h2>
+  <button class="wide vision" id="visionBtn">Vision ile Yönet</button>
+  <div class="not" id="visionNot">Kamera elinizi algılar; el hareketleriyle kol ve kıskaç yönetilir. Klavye de çalışmaya devam eder.</div>
+  </div>
+
+  <div>
   <h2>DURUM</h2>
   <div class="mono" id="konum"></div>
   <div class="mono" id="eklemler"></div>
   <div class="mono" id="kiskac"></div>
   <div id="skor"></div>
   <div id="ipucu"></div>
+  </div>
 
+  <div>
   <h2>ARDUINO</h2>
   <button class="wide" id="baglan">Arduino'ya bağlan (USB)</button>
   <div class="not" id="baglantiNot">Chrome veya Edge gerekir. Bağlanınca simülasyondaki hareket gerçek kola da gider.</div>
+  </div>
+</div>
+
+<div id="kamera">
+  <div id="kameraKutu"><video id="video" playsinline muted></video><canvas id="elCizim"></canvas></div>
+  <div id="jest">Kamera açılıyor…</div>
+  <table>
+    <tr><td>Açık el, parmaklar yukarı / aşağı</td><td>Yukarı / Aşağı</td></tr>
+    <tr><td>Açık el, parmaklar sola / sağa</td><td>Sola / Sağa</td></tr>
+    <tr><td>Eli kameraya yaklaştır / uzaklaştır</td><td>İleri / Geri</td></tr>
+    <tr><td>Yumruk yap / eli aç</td><td>Tut / Bırak</td></tr>
+    <tr><td>Yumrukken eli kaydır</td><td>Cismi taşı</td></tr>
+    <tr><td>Eli 45° çevir veya indir</td><td>Dur</td></tr>
+  </table>
+  <div class="yan">
+    <button class="wide" id="kalibreBtn">Yeniden kalibre et</button>
+    <button class="wide" id="kameraKapat">Kamerayı kapat</button>
+  </div>
+</div>
 </div>
 
 <script src="kinematik.js"></script>
+<script src="el_kontrol.js"></script>
 <script src="robot_model.js"></script>
 <script type="module">
 import * as THREE from 'three';
@@ -95,6 +144,9 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x1b1e23);
 const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 1, 5000);
 camera.position.set(-400, 330, 230);
+// Üstteki panel robotu örtmesin diye sahne 50 px aşağı kaydırılır (aspect'i de günceller)
+const sahneyiKaydir = () => camera.setViewOffset(innerWidth, innerHeight, 0, -50, innerWidth, innerHeight);
+sahneyiKaydir();
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
@@ -267,6 +319,10 @@ let cozum = ikMatris(HOME.x, HOME.y, HOME.z);      // hedefin eklem açıları (
 const eklem = { yaw: cozum.yaw, a: cozum.a, b: cozum.b };  // ekranda görünen (yumuşatılmış) açılar
 const aktif = new Set();
 
+// Vision (kamera) kontrolünden gelen anlık hareket komutları; klavyeyle birlikte çalışır
+let visionKomut = new Set();
+const basili = a => aktif.has(a) || visionKomut.has(a);
+
 function sifirla() { hedef = { ...HOME }; cozum = ikMatris(HOME.x, HOME.y, HOME.z); hiz.x = hiz.y = hiz.z = 0; kiskacHedef = 100; }
 
 const TUSLAR = {
@@ -330,19 +386,110 @@ function arduinoyaGonder(now) {
   }
 }
 
+const el = id => document.getElementById(id);
+// ---- Vision ile yönetme (kamera + MediaPipe el algılama) ----
+const VISION_CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const EL_MODELI = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+const JEST_ADI = { yok: 'El görünmüyor — dur', dur: 'Dur', belirsiz: '…', yukari: '↑ Yukarı', asagi: '↓ Aşağı',
+  sol: '← Sola', sag: '→ Sağa', ileri: '⊙ İleri', geri: '⊗ Geri', yumruk: '✊ Tut' };
+const vision = { acik: false, akis: null, algilayici: null, durum: null, sonZaman: -1, mp: null, cizici: null };
+const visionBtn = el('visionBtn'), visionNot = el('visionNot'), video = el('video');
+const cizim = el('elCizim'), cg = cizim.getContext('2d');
+
+async function visionAc() {
+  if (!navigator.mediaDevices?.getUserMedia) { visionNot.textContent = 'Bu tarayıcı kameraya erişemiyor. Chrome veya Edge kullanın.'; return; }
+  visionBtn.disabled = true;
+  el('kamera').classList.add('acik');
+  el('jest').textContent = 'Kamera açılıyor…';
+  try {
+    vision.akis = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: 'user' }, audio: false });
+    video.srcObject = vision.akis;
+    await video.play();
+    if (!vision.algilayici) {
+      el('jest').textContent = 'El algılama modeli yükleniyor…';
+      vision.mp = await import(`${VISION_CDN}/vision_bundle.mjs`);
+      const { FilesetResolver, HandLandmarker, DrawingUtils } = vision.mp;
+      vision.cizici = new DrawingUtils(cg);
+      const dosyalar = await FilesetResolver.forVisionTasks(`${VISION_CDN}/wasm`);
+      const ayar = d => ({ baseOptions: { modelAssetPath: EL_MODELI, delegate: d }, runningMode: 'VIDEO', numHands: 1,
+        minHandDetectionConfidence: 0.6, minHandPresenceConfidence: 0.6, minTrackingConfidence: 0.5 });
+      try { vision.algilayici = await HandLandmarker.createFromOptions(dosyalar, ayar('GPU')); }
+      catch { vision.algilayici = await HandLandmarker.createFromOptions(dosyalar, ayar('CPU')); }
+    }
+    vision.durum = window.ElKontrol.olustur();
+    vision.acik = true;
+    visionBtn.textContent = 'Vision açık — kapatmak için tıkla'; visionBtn.classList.add('acik');
+    visionNot.textContent = 'Elinizi açık ve parmaklar yukarıda, normal mesafede gösterin: el boyu kalibre edilir.';
+    requestAnimationFrame(visionDongu);
+  } catch (err) {
+    visionKapat();
+    visionNot.textContent = err.name === 'NotAllowedError'
+      ? 'Kamera izni verilmedi. Adres çubuğundaki kamera simgesinden izin verin.'
+      : 'Vision başlatılamadı: ' + err.message + ' (internet bağlantısı gerekir)';
+  } finally { visionBtn.disabled = false; }
+}
+
+function visionKapat() {
+  vision.acik = false;
+  visionKomut = new Set();
+  vision.akis?.getTracks().forEach(t => t.stop());
+  vision.akis = null; video.srcObject = null;
+  el('kamera').classList.remove('acik');
+  visionBtn.textContent = 'Vision ile Yönet'; visionBtn.classList.remove('acik');
+  visionNot.textContent = 'Vision kapalı. Klavye ve ekran tuşları çalışıyor.';
+}
+
+// Tuval videoyla aynı boyutta ve aynı CSS ile aynalı; noktalar ham görüntü koordinatında çizilir
+function eliCiz(lm) {
+  cizim.width = video.videoWidth; cizim.height = video.videoHeight;
+  if (lm) vision.cizici.drawConnectors(lm, vision.mp.HandLandmarker.HAND_CONNECTIONS, { color: '#c9a6ff', lineWidth: 4 });
+}
+
+function visionDongu() {
+  if (!vision.acik) return;
+  const now = performance.now();
+  if (video.readyState >= 2 && video.currentTime !== vision.sonZaman) {
+    vision.sonZaman = video.currentTime;
+    const sonuc = vision.algilayici.detectForVideo(video, now);
+    const lm = sonuc.landmarks?.[0] || null;
+    visionIsle(lm, video.videoWidth, video.videoHeight);
+    eliCiz(lm);
+  }
+  requestAnimationFrame(visionDongu);
+}
+
+// Bir kamera karesindeki el noktalarını robot komutuna çevirir (testler de bunu kullanır)
+function visionIsle(lm, en, boy) {
+  vision.durum ??= window.ElKontrol.olustur();
+  const r = vision.durum.kare(lm, en, boy);
+  visionKomut = r.komutlar;
+  if (r.kiskac === 'kapat') kiskacHedef = 0;
+  if (r.kiskac === 'ac') kiskacHedef = 100;
+  if (!r.kalibre) {
+    el('jest').textContent = lm ? `Kalibrasyon %${Math.round(r.kalibrasyonIlerleme * 100)}` : 'Elinizi kameraya gösterin';
+  } else {
+    const tasima = r.jest === 'yumruk' && r.komutlar.size ? ' — taşı: ' + [...r.komutlar].map(k => JEST_ADI[k]).join(' ') : '';
+    el('jest').textContent = (JEST_ADI[r.jest] || r.jest) + tasima;
+  }
+  return { jest: r.jest, komutlar: [...r.komutlar], kalibre: r.kalibre };
+}
+
+visionBtn.onclick = () => (vision.acik ? visionKapat() : visionAc());
+el('kameraKapat').onclick = visionKapat;
+el('kalibreBtn').onclick = () => vision.durum?.kalibreEt();
+
 // ---- Döngü ----
 const v = new THREE.Vector3();
 const clock = new THREE.Clock();
-const el = id => document.getElementById(id);
 let hudT = 0, alanda = 0;
 
 function guncelle(dt, now) {
   // 1) Hedef konumu: hız tuşlara göre yumuşakça artar/azalır (ivmeli hareket).
   //    Her eksen ayrı denenir; sınıra gelince o eksen durur, diğerleri kaymaya devam eder.
   const yon = {
-    x: aktif.has('ileri') - aktif.has('geri'),
-    y: aktif.has('sol') - aktif.has('sag'),
-    z: aktif.has('yukari') - aktif.has('asagi'),
+    x: basili('ileri') - basili('geri'),
+    y: basili('sol') - basili('sag'),
+    z: basili('yukari') - basili('asagi'),
   };
   const ki = Math.min(1, dt * IVME);
   for (const ax of ['x', 'y', 'z']) {
@@ -461,8 +608,7 @@ renderer.setAnimationLoop(() => {
 });
 
 addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
+  sahneyiKaydir();
   renderer.setSize(innerWidth, innerHeight);
 });
 
@@ -477,6 +623,8 @@ window.sim = {
       return { ad: o.name, x: p.x, y: -p.z, z: p.y, w: o.userData.w, h: o.userData.h, dusuyor: o.userData.dusuyor }; }),
   }),
   ZONE: { x: ZONE.x, y: -ZONE.z, s: ZONE.s },
+  visionIsle,
+  visionSifirla: () => { vision.durum = null; visionKomut = new Set(); },
 };
 </script>
 </body>

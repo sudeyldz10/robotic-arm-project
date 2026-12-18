@@ -1,8 +1,9 @@
 # 4 DOF Robot Kol — Simülasyon + Arduino
 
-Klavyeyle yönetilen 4 eksenli (taban, omuz, dirsek, kıskaç) bir robot kol projesi:
+Klavyeyle veya kamerayla (el hareketleri) yönetilen 4 eksenli (taban, omuz, dirsek, kıskaç) bir robot kol projesi:
 
 - **3D simülasyon** (tarayıcıda): Blender'da tasarlanmış robot, masada küçük cisimler. Cisimleri alıp yeşil alana taşıyabilirsiniz.
+- **Vision ile yönetme**: Bilgisayar kamerası elinizi algılar; el hareketleriyle kol yukarı/aşağı, sola/sağa, ileri/geri gider, yumrukla kıskaç cisim tutar.
 - **Arduino kodu**: Gerçek kolu Seri Monitör'den klavyeyle ya da doğrudan simülasyondan USB ile yönetir.
 - **Otomatik testler**: Kinematik, Arduino kodu, 3D model ve tarayıcıda uçtan uca kullanım testleri.
 
@@ -14,13 +15,14 @@ Klavyeyle yönetilen 4 eksenli (taban, omuz, dirsek, kıskaç) bir robot kol pro
 1. [Neler var](#neler-var)
 2. [İndirme ve gereksinimler](#indirme-ve-gereksinimler)
 3. [Simülasyonu kullanma](#simülasyonu-kullanma)
-4. [Arduino kurulumu](#arduino-kurulumu)
-5. [Simülasyon ile Arduino'yu bağlama](#simülasyon-ile-arduinoyu-bağlama)
-6. [Testler](#testler)
-7. [Robot modelini değiştirme (Blender)](#robot-modelini-değiştirme-blender)
-8. [Teknik ayrıntılar](#teknik-ayrıntılar)
-9. [Sorun giderme](#sorun-giderme)
-10. [Proje geçmişi: ne yaptık](#proje-geçmişi-ne-yaptık)
+4. [Vision ile yönetme (el hareketleri)](#vision-ile-yönetme-el-hareketleri)
+5. [Arduino kurulumu](#arduino-kurulumu)
+6. [Simülasyon ile Arduino'yu bağlama](#simülasyon-ile-arduinoyu-bağlama)
+7. [Testler](#testler)
+8. [Robot modelini değiştirme (Blender)](#robot-modelini-değiştirme-blender)
+9. [Teknik ayrıntılar](#teknik-ayrıntılar)
+10. [Sorun giderme](#sorun-giderme)
+11. [Proje geçmişi: ne yaptık](#proje-geçmişi-ne-yaptık)
 
 ---
 
@@ -30,6 +32,7 @@ Klavyeyle yönetilen 4 eksenli (taban, omuz, dirsek, kıskaç) bir robot kol pro
 simulasyon/
 ├── simulasyon.html          3D simülasyon (çift tıklayıp açılır)
 ├── kinematik.js             Ters/düz kinematik (analitik + DH matris/Jacobian)
+├── el_kontrol.js            Vision: el noktalarından jest tanıma (yön, mesafe, yumruk)
 ├── robot_model.js           Blender modeli, HTML'e gömülü hali (otomatik üretilir)
 ├── robot_kol.glb            Blender'dan dışa aktarılan 3D model
 ├── robot_kol/
@@ -43,6 +46,7 @@ simulasyon/
 └── testler/
     ├── birim.test.mjs       Kinematik, Arduino ve model testleri
     ├── tarayici_testi.mjs   Chromium'da uçtan uca test
+    ├── sahte_el.mjs         Testler için sentetik el noktaları
     ├── arduino_mock/        Arduino kodunu bilgisayarda çalıştırmak için sahte kütüphaneler
     └── package.json
 ```
@@ -104,6 +108,34 @@ Aynı komutlar paneldeki **ekran tuşlarıyla** da verilebilir.
 4. "Alanın üstündesin" yazınca ve alan parlayınca `S` ile indirip `Boşluk` ile bırakın.
 
 > Robotun gövdesine çok yakın (kıskaç ucu 90 mm'den yakın) bir bölgeye kol uzanamaz. Bir yandan öbür yana taşırken düz çekmek yerine önce biraz ileri gidin.
+
+---
+
+## Vision ile yönetme (el hareketleri)
+
+Üst paneldeki **"Vision ile Yönet"** düğmesine basın. Chrome kamera izni ister; izin verince sağ üstte kamera görüntüsü açılır ve eliniz iskelet çizgileriyle gösterilir. El algılama Google **MediaPipe Hand Landmarker** ile tarayıcıda, gerçek zamanlı yapılır (görüntü hiçbir yere gönderilmez; ilk açılışta model internetten indirilir).
+
+1. **Kalibrasyon:** Açık elinizi, parmaklar yukarıda, normal mesafede kameraya gösterin. Panelde "Kalibrasyon %100" olunca elin normal boyu kaydedilir. Bu sırada kol hareket etmez. Oturduğunuz yer değişirse **"Yeniden kalibre et"** düğmesine basın.
+2. Aşağıdaki jestlerle kolu yönetin. Yönler sizin bakış açınıza göredir (kamera görüntüsü ayna gibi).
+
+| El hareketi | Robot |
+|---|---|
+| Açık el, parmaklar **yukarı** | Yukarı |
+| Açık el, parmaklar **aşağı** | Aşağı |
+| Açık el, parmaklar **sola** / **sağa** (yan tutulmuş el) | Sola / Sağa |
+| Açık eli kameraya **yaklaştır** | İleri |
+| Açık eli kameradan **uzaklaştır** | Geri |
+| **Yumruk** yap | Kıskaç kapanır, cisim tutulur (kol durur) |
+| Yumruk yapılıyken eli **kaydır** (yukarı/aşağı/sola/sağa, yaklaştır/uzaklaştır) | Tutulan cismi o yöne taşır |
+| Eli **aç** | Kıskaç açılır, cisim bırakılır |
+| Eli 45° çapraz çevir veya kadrajdan çıkar | Dur |
+
+- Bir jestin geçerli olması için art arda 3 karede görülmesi gerekir; tek karelik titremeler yok sayılır.
+- Arduino bağlıysa vision ile yapılan her hareket, klavyedeki gibi `P x,y,z,kıskaç` komutuyla gerçek kola gider.
+- Klavye ve ekran tuşları vision açıkken de çalışır; ikisi birlikte kullanılabilir.
+- En iyi sonuç için eliniz kadrajın içinde, tamamı görünür ve iyi aydınlatılmış olsun. Eşik değerleri `el_kontrol.js` başındadır (`YON_ACI`, `YAKIN`, `UZAK`, `YUMRUK_KAYMA` …).
+
+**Örnek: cisim taşıma.** Açık elle cismin üstüne gidip aşağı indirin, yumruk yapın (cisim tutulur), yumruğu yukarı kaydırıp kaldırın, sonra yumruğu sola/sağa kaydırarak yeşil alana götürün ve elinizi açarak bırakın.
 
 ---
 
@@ -193,19 +225,22 @@ npx playwright install chromium     # testler için başsız Chromium (~100 MB)
 npm test
 ```
 
-**Birim testleri (21 adet):**
+**Birim testleri (28 adet):**
 - Ters kinematik → düz kinematik aynı noktayı veriyor (0.01 mm).
 - Masadaki tüm cisimlere ve yeşil alana uzanılabiliyor; ulaşılamaz noktalar reddediliyor.
 - DH matris yöntemi analitik çözümle tüm çalışma alanında aynı sonucu veriyor; önceki çözümden başlayınca en fazla 3 iterasyonda sonuca ulaşıyor.
 - Arduino kodu bilgisayarda uyarısız derleniyor ve simülasyonla aynı açıları hesaplıyor. Tüm tuş komutları, sıfırlama, sınır uyarısı ve `P` komutu doğru çalışıyor; bozuk komutlar yok sayılıyor.
 - Blender modelinin eklem hiyerarşisi ve ölçüleri kinematikle uyumlu.
+- Vision jest tanıma: yukarı/aşağı/sol/sağ el yönleri, yaklaştırma/uzaklaştırma, yumrukla tutma ve taşıma, kalibrasyon, titreşim süzme.
 
-**Tarayıcı testleri (11 adet)** gerçek Chromium'da çalışır:
+**Tarayıcı testleri (15 adet)** gerçek Chromium'da çalışır:
 - Sayfa hatasız açılıyor ve Blender modeli yükleniyor.
 - 3D modeldeki kıskaç, hesaplanan noktayla örtüşüyor.
 - Her tuş doğru eksende hareket ettiriyor ve hareket yumuşak.
 - Robot klavyeyle sürülüp bir cisim yeşil alana taşınıyor. Bu sırada sadece paneldeki yol tarifi takip ediliyor.
 - Ekran tuşları çalışıyor.
+- Sentetik el hareketleriyle kol doğru eksende gidiyor, cisim yumrukla tutulup taşınıyor ve bırakılıyor; vision açıkken klavye de çalışıyor.
+- "Vision ile Yönet" düğmesi (sahte kamerayla) kamerayı açıyor ve el algılama modeli yükleniyor.
 - Test sonunda `testler/ekran_goruntusu.png` kaydediliyor.
 
 Sadece birim testleri için: `node --test testler/birim.test.mjs`
@@ -275,6 +310,8 @@ Kıskacın her zaman yatay kalmasını θ4 = −(θ2+θ3) kısıtı sağlar.
 | Servolar titriyor / Arduino reset atıyor | Harici güç kaynağı en az 2A olsun, GND'ler ortak olsun. Kondansatör ekleyin. |
 | Bir eklem ters dönüyor | `robot_kol.ino` içinde o eklemin `_YON` değerini `-1` yapın. |
 | Simülasyonda robot basit kutulardan oluşuyor | Blender modeli yüklenememiş. `robot_model.js` dosyasının `simulasyon.html` ile aynı klasörde olduğundan emin olun. |
+| "Kamera izni verilmedi" | Adres çubuğundaki kamera simgesinden izin verin. macOS'ta Sistem Ayarları → Gizlilik ve Güvenlik → Kamera'dan Chrome'a izin verin. |
+| Vision el algılamıyor / yanlış yön | Elinizin tamamı kadrajda ve iyi aydınlatılmış olsun. "Yeniden kalibre et" düğmesine basın. |
 | Simülasyon boş/siyah | İnternet bağlantısını kontrol edin (3D kütüphanesi CDN'den yüklenir). |
 
 ---
@@ -288,3 +325,4 @@ Kıskacın her zaman yatay kalmasını θ4 = −(θ2+θ3) kısıtı sağlar.
 5. **Tuşlar yeniden düzenlendi:** W/S yukarı-aşağı, A/D sol-sağ, R/F ileri-geri, V sıfırla.
 6. **Gerçek kart:** CH340 klon kartta 115200 baud'da yazılar bozulduğu için hız 9600'e düşürüldü. Kart üzerinde tüm komutlar doğrulandı.
 7. **Kullanım kolaylığı:** Masaya yön okları, cisim tutarken yeşil alana yol tarifi ve alan üstündeyken parlama eklendi.
+8. **Vision ile yönetme:** Kamera ve MediaPipe el algılama ile jest tanıma eklendi. Referans el fotoğraflarındaki hareketler (yukarı, aşağı, sola, sağa bakan açık el, kameraya yaklaşan el, yumruk) robot komutlarına çevrildi; yumrukla tutup taşıma ve el açınca bırakma eklendi. Klavye kontrolü aynen çalışıyor.
