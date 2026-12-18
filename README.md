@@ -23,7 +23,7 @@ El hareketleriyle yönetme (gerçek el fotoğraflarıyla test):
 
 ![Göster, öğrensin](gorseller/ogret.gif)
 
-Yaşadığımız sorunlar ve nasıl çözdüğümüz, önce/sonra görselleriyle: [Karşılaştığımız sorunlar](simulasyon/README.md#karşılaştığımız-sorunlar-ve-çözümleri)
+Yaşadığımız sorunlar ve nasıl çözdüğümüz, önce/sonra görselleri ve [yan yana videosuyla](gorseller/hatali_dogru.mp4): [Karşılaştığımız sorunlar](simulasyon/README.md#karşılaştığımız-sorunlar-ve-çözümleri)
 
 ## Arduino ve breadboard bağlantısı (simülasyon / potansiyometre kodu)
 
