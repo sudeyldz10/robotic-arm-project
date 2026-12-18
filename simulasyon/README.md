@@ -1,5 +1,7 @@
 # 4 DOF Robot Kol — Simülasyon + Arduino
 
+**▶ Tarayıcıda dene: https://sudeyldz10.github.io/robotic-arm-project/** (bilgisayarda Chrome önerilir)
+
 Klavyeyle veya kamerayla (el hareketleri) yönetilen 4 eksenli (taban, omuz, dirsek, kıskaç) bir robot kol projesi:
 
 - **3D simülasyon** (tarayıcıda): Blender'da tasarlanmış robot, masada küçük cisimler. Cisimleri alıp yeşil alana taşıyabilirsiniz.
