@@ -22,7 +22,8 @@ Klavyeyle veya kamerayla (el hareketleri) yönetilen 4 eksenli (taban, omuz, dir
 8. [Robot modelini değiştirme (Blender)](#robot-modelini-değiştirme-blender)
 9. [Teknik ayrıntılar](#teknik-ayrıntılar)
 10. [Sorun giderme](#sorun-giderme)
-11. [Proje geçmişi: ne yaptık](#proje-geçmişi-ne-yaptık)
+11. [Karşılaştığımız sorunlar ve çözümleri](#karşılaştığımız-sorunlar-ve-çözümleri)
+12. [Proje geçmişi: ne yaptık](#proje-geçmişi-ne-yaptık)
 
 ---
 
@@ -47,6 +48,7 @@ simulasyon/
     ├── birim.test.mjs       Kinematik, Arduino ve model testleri
     ├── tarayici_testi.mjs   Chromium'da uçtan uca test
     ├── sahte_el.mjs         Testler için sentetik el noktaları
+    ├── el_ornekleri.json    Gerçek el fotoğraflarından ölçülen el noktaları
     ├── arduino_mock/        Arduino kodunu bilgisayarda çalıştırmak için sahte kütüphaneler
     └── package.json
 ```
@@ -128,16 +130,17 @@ Aynı komutlar paneldeki **ekran tuşlarıyla** da verilebilir.
 | **Yumruk** yap | Kıskaç kapanır, cisim tutulur (kol durur) |
 | Yumruk yapılıyken eli **kaydır** (yukarı/aşağı/sola/sağa, yaklaştır/uzaklaştır) | Tutulan cismi o yöne taşır |
 | Eli **aç** | Kıskaç açılır, cisim bırakılır |
-| Eli 45° çapraz çevir veya kadrajdan çıkar | Dur |
+| Eli çapraz tut veya kadrajdan çıkar | Dur |
 
 - Bir jestin geçerli olması için art arda 3 karede görülmesi gerekir; tek karelik titremeler yok sayılır.
 - Arduino bağlıysa vision ile yapılan her hareket, klavyedeki gibi `P x,y,z,kıskaç` komutuyla gerçek kola gider.
 - Klavye ve ekran tuşları vision açıkken de çalışır; ikisi birlikte kullanılabilir.
-- En iyi sonuç için eliniz kadrajın içinde, tamamı görünür ve iyi aydınlatılmış olsun. Eşik değerleri `el_kontrol.js` başındadır (`YON_ACI`, `YAKIN`, `UZAK`, `YUMRUK_KAYMA` …).
+- Yumruğu kameraya **açık el gösterdikten sonra** yapın: model yumruğu tek başına bulmakta zorlanır, açık elden geçişi ise takip eder.
+- En iyi sonuç için eliniz kadrajın içinde, tamamı görünür ve iyi aydınlatılmış olsun. Eşik değerleri `el_kontrol.js` başındadır (`YON_ACI`, `YATAY_ACI`, `YAKIN`, `UZAK`, `YUMRUK_KAYMA` …).
 
 **Örnek: cisim taşıma.** Açık elle cismin üstüne gidip aşağı indirin, yumruk yapın (cisim tutulur), yumruğu yukarı kaydırıp kaldırın, sonra yumruğu sola/sağa kaydırarak yeşil alana götürün ve elinizi açarak bırakın.
 
-**El fotoğraflarıyla test görüntüleri.** Fotoğraflar kamera görüntüsü yerine verildi, mor çizgiler MediaPipe'ın bulduğu noktalardır. "Sağa" karesi sola bakan fotoğrafın aynasıdır. Yumruk fotoğrafında el algılanamadığı için o iki karede el noktalarını test verdi.
+**El fotoğraflarıyla test görüntüleri.** Fotoğraflar kamera görüntüsü yerine verildi; mor çizgiler MediaPipe'ın bulduğu noktalardır ve bütün hareketler bu algılamayla yapıldı. "Uzak" karesi yukarı fotoğrafının küçültülmüş halidir. Kol, cismin ve yeşil alanın üstüne klavyeyle götürüldü.
 
 ![El hareketleri ve robotun tepkisi](../gorseller/vision_el_hareketleri.png)
 
@@ -233,13 +236,13 @@ npx playwright install chromium     # testler için başsız Chromium (~100 MB)
 npm test
 ```
 
-**Birim testleri (28 adet):**
+**Birim testleri (30 adet):**
 - Ters kinematik → düz kinematik aynı noktayı veriyor (0.01 mm).
 - Masadaki tüm cisimlere ve yeşil alana uzanılabiliyor; ulaşılamaz noktalar reddediliyor.
 - DH matris yöntemi analitik çözümle tüm çalışma alanında aynı sonucu veriyor; önceki çözümden başlayınca en fazla 3 iterasyonda sonuca ulaşıyor.
 - Arduino kodu bilgisayarda uyarısız derleniyor ve simülasyonla aynı açıları hesaplıyor. Tüm tuş komutları, sıfırlama, sınır uyarısı ve `P` komutu doğru çalışıyor; bozuk komutlar yok sayılıyor.
 - Blender modelinin eklem hiyerarşisi ve ölçüleri kinematikle uyumlu.
-- Vision jest tanıma: yukarı/aşağı/sol/sağ el yönleri, yaklaştırma/uzaklaştırma, yumrukla tutma ve taşıma, kalibrasyon, titreşim süzme.
+- Vision jest tanıma: yukarı/aşağı/sol/sağ el yönleri, yaklaştırma/uzaklaştırma, yumrukla tutma ve taşıma, kalibrasyon, titreşim süzme. Yönler gerçek el fotoğraflarından ölçülen noktalarla da sınanır.
 
 **Tarayıcı testleri (15 adet)** gerçek Chromium'da çalışır:
 - Sayfa hatasız açılıyor ve Blender modeli yükleniyor.
@@ -324,6 +327,37 @@ Kıskacın her zaman yatay kalmasını θ4 = −(θ2+θ3) kısıtı sağlar.
 
 ---
 
+## Karşılaştığımız sorunlar ve çözümleri
+
+Önce/sonra görsellerinde aynı el fotoğrafları eski ve yeni sürüme verildi.
+
+**1. "Sağa" hareketi "Yukarı" sanılıyordu.** Yön bilekten avuca doğru hesaplanıyordu; bilek bükülünce avuç hâlâ yukarı bakıyordu.
+*Çözüm:* Yön artık parmaklardan alınıyor ve bileğin büküldüğü taraf hesaba katılıyor.
+
+![Sağa hareketi: önce ve sonra](../gorseller/sorun_saga.png)
+
+**2. Yumruk algılanmıyordu.** MediaPipe, üstten görünen yumruğu tek başına bulamıyor.
+*Çözüm:* Önce açık el gösteriliyor, sonra yumruk yapılıyor. Model eli bir kez bulunca yumruğa geçişi takip ediyor.
+
+![Yumruk: tek başına ve açık elden sonra](../gorseller/sorun_yumruk.png)
+
+**3. Cisim kıskaçta takılı kalıyordu.** Yumrukken el bir an kadrajdan çıkarsa, el açılsa bile kıskaç açılmıyordu.
+*Çözüm:* Program cismi tuttuğunu aklında tutuyor; el yeniden açık görününce kıskaç açılıyor.
+
+![Kıskaç: önce ve sonra](../gorseller/sorun_kiskac.png)
+
+**4. Sol panel ekranı daraltıyordu.**
+*Çözüm:* Panel üste yatay yerleştirildi, kamera onun altına alındı. Panel robotu örtmesin diye sahne 50 piksel aşağı kaydırıldı.
+
+![Panel: önce ve sonra](../gorseller/sorun_panel.png)
+
+**5. Testler bazen kalıyordu.** El algılama dosyaları (~17 MB) yavaş internette 60 saniyede inmiyordu; kolun durması da sabit süreyle bekleniyordu.
+*Çözüm:* İndirme süresi 180 saniyeye çıkarıldı, test artık kol gerçekten durana kadar bekliyor.
+
+**Henüz denenmeyenler:** Canlı kamera ve bu sürümle gerçek kol. Parmaklar kadrajdan taşarsa el bazen yine bulunamıyor.
+
+---
+
 ## Proje geçmişi: ne yaptık
 
 1. **İlk sürüm:** Three.js ile 4 DOF kol simülasyonu, küçük cisimler, tutma/bırakma, yeşil bırakma alanı. Analitik ters kinematik içeren Arduino kodu. Seri Monitör ve Web Serial ile klavye kontrolü.
@@ -334,3 +368,4 @@ Kıskacın her zaman yatay kalmasını θ4 = −(θ2+θ3) kısıtı sağlar.
 6. **Gerçek kart:** CH340 klon kartta 115200 baud'da yazılar bozulduğu için hız 9600'e düşürüldü. Kart üzerinde tüm komutlar doğrulandı.
 7. **Kullanım kolaylığı:** Masaya yön okları, cisim tutarken yeşil alana yol tarifi ve alan üstündeyken parlama eklendi.
 8. **Vision ile yönetme:** Kamera ve MediaPipe el algılama ile jest tanıma eklendi. Referans el fotoğraflarındaki hareketler (yukarı, aşağı, sola, sağa bakan açık el, kameraya yaklaşan el, yumruk) robot komutlarına çevrildi; yumrukla tutup taşıma ve el açınca bırakma eklendi. Klavye kontrolü aynen çalışıyor.
+9. **El algılama iyileştirildi:** Yön hesabı ve kıskaç bırakma düzeltildi, gerçek el fotoğraflarıyla test eklendi, panel üste alındı. Ayrıntılar: [Karşılaştığımız sorunlar ve çözümleri](#karşılaştığımız-sorunlar-ve-çözümleri).

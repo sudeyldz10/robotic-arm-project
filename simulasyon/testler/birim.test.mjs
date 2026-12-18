@@ -330,3 +330,27 @@ test('vision: tek karelik titreşim jesti değiştirmiyor', () => {
   const r = d.kare(sahteEl({ aci: -90 }));
   assert.deepEqual([...r.komutlar], ['yukari']);
 });
+
+// el_ornekleri.json: MediaPipe'ın referans el fotoğraflarında bulduğu noktalar (gerçek el)
+const GERCEK = Object.fromEntries(Object.entries(JSON.parse(readFileSync(join(KOK, 'testler', 'el_ornekleri.json'), 'utf8')))
+  .map(([ad, lm]) => [ad, lm.map(([x, y]) => ({ x, y, z: 0 }))]));
+
+test('vision: gerçek el fotoğrafları doğru komutu veriyor (bilek bükükken sağa dahil)', () => {
+  for (const [ad, beklenen] of [['yukari', 'yukari'], ['asagi', 'asagi'], ['sol', 'sol'], ['sag', 'sag'], ['yakin', 'ileri'], ['uzak', 'geri']]) {
+    const d = EL.olustur();
+    kareler(d, GERCEK.yukari, EL.KALIBRASYON_KARE);
+    assert.deepEqual([...kareler(d, GERCEK[ad]).komutlar], [beklenen], ad);
+  }
+  const d = EL.olustur();
+  kareler(d, GERCEK.yukari, EL.KALIBRASYON_KARE);
+  assert.equal(kareler(d, GERCEK.yumruk).jest, 'yumruk');
+  assert.equal(d.komutlar.size, 0);
+});
+
+test('vision: yumrukken el bir an kaybolsa da el açılınca kıskaç açılıyor', () => {
+  const d = kalibreDurum();
+  kareler(d, sahteEl({ yumruk: true }));
+  const olaylar = [];
+  for (const el of [...Array(EL.KAYIP_KARE + 2).fill(null), ...Array(8).fill(sahteEl({ aci: 135 }))]) olaylar.push(d.kare(el).kiskac);
+  assert.deepEqual(olaylar.filter(Boolean), ['ac']);
+});
