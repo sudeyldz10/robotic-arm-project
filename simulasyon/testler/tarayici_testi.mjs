@@ -233,7 +233,8 @@ await adim('Vision: el hareketleri kolu doğru eksende hareket ettiriyor', async
   for (const [el, ax, isaret, ad] of kontroller) {
     const once = (await durum()).hedef;
     await elGoster(sahteEl(el)); await bekle(500);
-    await elGoster(sahteEl({ aci: 135 })); await bekle(700);       // dur
+    await elGoster(sahteEl({ aci: 135 }));                          // dur: hız sönene kadar bekle (durmazsa aşağıda hata verir)
+    await sayfa.waitForFunction(ax => document.getElementById('jest').textContent === 'Dur' && Math.abs(window.sim.durum().hiz[ax]) < 0.05, ax, { timeout: 3000 }).catch(() => {});
     const sonra = await durum();
     const fark = (sonra.hedef[ax] - once[ax]) * isaret;
     dogrula(fark > 15, `${ad}: ${ax} ekseninde ${fark.toFixed(1)} mm`);
@@ -278,7 +279,7 @@ await adim('Vision: yumrukla cismi tut, yumruğu kaydırarak taşı, eli açıp 
 await adim('Vision ile Yönet düğmesi kamerayı açıyor ve el algılama modeli yükleniyor', async () => {
   await sayfa.click('#visionBtn');
   await sayfa.waitForFunction(() => /Vision açık/.test(document.getElementById('visionBtn').textContent)
-    || /başlatılamadı|izni/.test(document.getElementById('visionNot').textContent), null, { timeout: 60000 });
+    || /başlatılamadı|izni/.test(document.getElementById('visionNot').textContent), null, { timeout: 180000 });   // ilk açılışta ~17 MB iner
   dogrula(/Vision açık/.test(await sayfa.textContent('#visionBtn')), await sayfa.textContent('#visionNot'));
   dogrula(await sayfa.isVisible('#kamera'), 'kamera paneli görünmüyor');
   await sayfa.waitForFunction(() => /Elinizi kameraya gösterin/.test(document.getElementById('jest').textContent), null, { timeout: 10000 });

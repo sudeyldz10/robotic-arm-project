@@ -15,6 +15,12 @@ Dönme matrislerinden (Rx/Ry/Rz → atan2) servo açısı hesaplayan, butonlu ve
 
 ![Simülasyon](simulasyon/testler/ekran_goruntusu.png)
 
+El hareketleriyle yönetme (gerçek el fotoğraflarıyla test):
+
+![El hareketleri ve robotun tepkisi](gorseller/vision_el_hareketleri.png)
+
+Yaşadığımız sorunlar ve nasıl çözdüğümüz, önce/sonra görselleriyle: [Karşılaştığımız sorunlar](simulasyon/README.md#karşılaştığımız-sorunlar-ve-çözümleri)
+
 ## Arduino ve breadboard bağlantısı (simülasyon / potansiyometre kodu)
 
 Simülasyonla çalışan kod (`simulasyon/robot_kol/robot_kol.ino`) ve potansiyometre denemesi (`arduino/arduino.ino`) 4 servo kullanır: **taban D3, omuz D5, dirsek D6, kıskaç D9**. Turuncu sinyal kabloları breadboard'a, Arduino **5V** (kırmızı) (+) hattına, **GND** (mavi) (−) hattına gider.

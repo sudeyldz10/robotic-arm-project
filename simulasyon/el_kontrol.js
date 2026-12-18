@@ -10,13 +10,14 @@
 //   Açık eli kameradan uzaklaştır  -> geri
 //   Yumruk (parmaklar kapalı)      -> kıskaç kapanır (tut); el açılınca kıskaç açılır (bırak)
 //   Yumruk yaparken eli kaydır     -> tutulan cismi taşı (yumruğun yapıldığı yere göre)
-//   El çapraz (45°) ya da kadrajda yok -> dur
+//   El çapraz ya da kadrajda yok -> dur
 (function (kok) {
   // El noktası numaraları (MediaPipe)
   const BILEK = 0, MCP = [5, 9, 13, 17], PIP = [6, 10, 14, 18], UC = [8, 12, 16, 20];
 
   const E = {
-    YON_ACI: 30,        // açık elde eksenden en fazla bu kadar derece sapma bir yön sayılır
+    YON_ACI: 30,        // yukarı/aşağı: parmaklar dikeyden en fazla bu kadar derece sapabilir
+    YATAY_ACI: 42,      // sola/sağa: bilek yana tam bükülemediği için daha geniş
     YAKIN: 1.3,         // el boyu / referans boy bundan büyükse -> ileri
     UZAK: 0.75,         // bundan küçükse -> geri
     YUMRUK_KAYMA: 0.6,  // yumrukla taşımada ölü bölge (avuç boyu cinsinden)
@@ -39,18 +40,23 @@
     // Parmak açık: ucu bileğe, orta ekleminden belirgin uzaksa
     let acik = 0;
     for (let k = 0; k < 4; k++) if (uzak(p[UC[k]], bilek) > uzak(p[PIP[k]], bilek) * 1.1) acik++;
-    const vx = avuc.x - bilek.x, vy = avuc.y - bilek.y;
-    const aci = Math.atan2(-vy, vx) * 180 / Math.PI;   // 0 sağ, 90 yukarı, ±180 sol, -90 aşağı
+    // Yön parmaklardan alınır; bilek bükükse büküldüğü yöne yarısı kadar eklenir.
+    // Böylece bileği yana büken el sola/sağa sayılır, düz bilekle çapraz tutulan el "dur" kalır.
+    const uc = ort(UC.map(i => p[i]));
+    const acisi = (a, b) => Math.atan2(a.y - b.y, b.x - a.x) * 180 / Math.PI;   // 0 sağ, 90 yukarı, ±180 sol, -90 aşağı
+    const sar = d => ((d + 540) % 360) - 180;
+    const parmak = acisi(avuc, uc), bukulme = sar(parmak - acisi(bilek, avuc));
+    const aci = sar(parmak + bukulme / 2);
     return { acikParmak: acik, yumruk: acik <= 1, acikEl: acik >= 3, aci, olcek, merkez: avuc };
   };
 
   // Açık elin parmak yönü -> 'yukari' | 'asagi' | 'sol' | 'sag' | null (çapraz = dur)
   E.yon = function (aci) {
-    const y = E.YON_ACI;
+    const y = E.YON_ACI, x = E.YATAY_ACI;
     if (Math.abs(aci - 90) <= y) return 'yukari';
     if (Math.abs(aci + 90) <= y) return 'asagi';
-    if (Math.abs(aci) <= y) return 'sag';
-    if (180 - Math.abs(aci) <= y) return 'sol';
+    if (Math.abs(aci) <= x) return 'sag';
+    if (180 - Math.abs(aci) <= x) return 'sol';
     return null;
   };
 
@@ -59,7 +65,7 @@
     const d = {
       referans: null, kalibrasyon: [],
       aday: null, adaySayac: 0, jest: 'yok', kayip: 0,
-      yumrukCapa: null, komutlar: new Set(), kiskac: null,
+      yumrukCapa: null, tutuyor: false, komutlar: new Set(), kiskac: null,
     };
 
     d.kalibreEt = () => { d.referans = null; d.kalibrasyon = []; };
@@ -97,10 +103,10 @@
       const j = jestBul(o);
       if (j === d.aday) d.adaySayac++; else { d.aday = j; d.adaySayac = 1; }
       if (d.adaySayac >= E.KARARLI_KARE && j !== d.jest && j !== 'belirsiz') {
-        const onceki = d.jest;
         d.jest = j;
-        if (j === 'yumruk') { d.kiskac = 'kapat'; d.yumrukCapa = { merkez: o.merkez, olcek: o.olcek }; }
-        else if (onceki === 'yumruk') { d.kiskac = 'ac'; d.yumrukCapa = null; }
+        if (j === 'yumruk') { d.kiskac = 'kapat'; d.tutuyor = true; d.yumrukCapa = { merkez: o.merkez, olcek: o.olcek }; }
+        // tutuyor: yumrukken el bir an kaybolsa da açılınca kıskaç açılır
+        else if (d.tutuyor) { d.kiskac = 'ac'; d.tutuyor = false; d.yumrukCapa = null; }
       }
 
       const k = new Set();

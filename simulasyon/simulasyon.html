@@ -111,7 +111,7 @@
     <tr><td>Eli kameraya yaklaştır / uzaklaştır</td><td>İleri / Geri</td></tr>
     <tr><td>Yumruk yap / eli aç</td><td>Tut / Bırak</td></tr>
     <tr><td>Yumrukken eli kaydır</td><td>Cismi taşı</td></tr>
-    <tr><td>Eli 45° çevir veya indir</td><td>Dur</td></tr>
+    <tr><td>Eli çapraz tut veya indir</td><td>Dur</td></tr>
   </table>
   <div class="yan">
     <button class="wide" id="kalibreBtn">Yeniden kalibre et</button>
@@ -412,7 +412,7 @@ async function visionAc() {
       vision.cizici = new DrawingUtils(cg);
       const dosyalar = await FilesetResolver.forVisionTasks(`${VISION_CDN}/wasm`);
       const ayar = d => ({ baseOptions: { modelAssetPath: EL_MODELI, delegate: d }, runningMode: 'VIDEO', numHands: 1,
-        minHandDetectionConfidence: 0.6, minHandPresenceConfidence: 0.6, minTrackingConfidence: 0.5 });
+        minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5 });
       try { vision.algilayici = await HandLandmarker.createFromOptions(dosyalar, ayar('GPU')); }
       catch { vision.algilayici = await HandLandmarker.createFromOptions(dosyalar, ayar('CPU')); }
     }
