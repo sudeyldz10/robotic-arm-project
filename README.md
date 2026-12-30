@@ -10,9 +10,11 @@
 
 ![Kol el hareketleriyle cisimleri yeşil alana taşıyor](gorseller/el_kontrol.gif)
 
-**Göster, öğrensin:** Kola bir işi bir kez gösterirsiniz, kol kaydedip kendi başına tekrarlar ([ayrıntılar](simulasyon/README.md#göster-öğrensin)).
+Adım adım:
 
-![Göster, öğrensin](gorseller/ogret.gif)
+![Yaklaş, tut, taşı, bırak: sarı küp elle yeşil alana konuyor](gorseller/el_adimlar.png)
+
+**Göster, öğrensin:** Kola bir işi bir kez gösterirsiniz, kol kaydedip kendi başına tekrarlar ([ayrıntılar](simulasyon/README.md#göster-öğrensin)).
 
 **Sesli komut:** T tuşunu basılı tutup "Kırmızı küpü yeşil alana koy" deyince kol cismi bulup taşır ([ayrıntılar](simulasyon/README.md#sesli-komut)). Aşağıda "tüm cisimleri yeşil alana koy" denmiş hali (5 kat hızlı; [tam hızda video](gorseller/ses_komut.mp4)):
 
