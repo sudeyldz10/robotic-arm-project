@@ -19,14 +19,15 @@ Klavyeyle veya kamerayla (el hareketleri) yönetilen 4 eksenli (taban, omuz, dir
 3. [Simülasyonu kullanma](#simülasyonu-kullanma)
 4. [Vision ile yönetme (el hareketleri)](#vision-ile-yönetme-el-hareketleri)
 5. [Göster, öğrensin](#göster-öğrensin)
-6. [Arduino kurulumu](#arduino-kurulumu)
-7. [Simülasyon ile Arduino'yu bağlama](#simülasyon-ile-arduinoyu-bağlama)
-8. [Testler](#testler)
-9. [Robot modelini değiştirme (Blender)](#robot-modelini-değiştirme-blender)
-10. [Teknik ayrıntılar](#teknik-ayrıntılar)
-11. [Sorun giderme](#sorun-giderme)
-12. [Karşılaştığımız sorunlar ve çözümleri](#karşılaştığımız-sorunlar-ve-çözümleri)
-13. [Proje geçmişi: ne yaptık](#proje-geçmişi-ne-yaptık)
+6. [Sesli komut](#sesli-komut)
+7. [Arduino kurulumu](#arduino-kurulumu)
+8. [Simülasyon ile Arduino'yu bağlama](#simülasyon-ile-arduinoyu-bağlama)
+9. [Testler](#testler)
+10. [Robot modelini değiştirme (Blender)](#robot-modelini-değiştirme-blender)
+11. [Teknik ayrıntılar](#teknik-ayrıntılar)
+12. [Sorun giderme](#sorun-giderme)
+13. [Karşılaştığımız sorunlar ve çözümleri](#karşılaştığımız-sorunlar-ve-çözümleri)
+14. [Proje geçmişi: ne yaptık](#proje-geçmişi-ne-yaptık)
 
 ---
 
@@ -36,6 +37,7 @@ Klavyeyle veya kamerayla (el hareketleri) yönetilen 4 eksenli (taban, omuz, dir
 simulasyon/
 ├── simulasyon.html          3D simülasyon (çift tıklayıp açılır)
 ├── kinematik.js             Ters/düz kinematik (analitik + DH matris/Jacobian)
+├── sesli_komut.js           Türkçe cümleden robot komutu çıkarma
 ├── el_kontrol.js            Vision: el noktalarından jest tanıma (yön, parmak sayısı, yumruk)
 ├── robot_model.js           Blender modeli, HTML'e gömülü hali (otomatik üretilir)
 ├── robot_kol.glb            Blender'dan dışa aktarılan 3D model
@@ -50,6 +52,7 @@ simulasyon/
 └── testler/
     ├── birim.test.mjs       Kinematik, Arduino ve model testleri
     ├── tarayici_testi.mjs   Chromium'da uçtan uca test
+    ├── ses_dayaniklilik.mjs "Tüm cisimleri koy" komutunu zorlayan test
     ├── sahte_el.mjs         Testler için sentetik el noktaları
     ├── el_ornekleri.json    Gerçek el fotoğraflarından ölçülen el noktaları
     ├── arduino_mock/        Arduino kodunu bilgisayarda çalıştırmak için sahte kütüphaneler
@@ -176,6 +179,30 @@ Videoda kamera yerine el fotoğrafları verildi ve el gerçek MediaPipe algılam
 
 ---
 
+## Sesli komut
+
+Klavyede **T** tuşunu (veya paneldeki 🎤 düğmesini) **basılı tutun**, "Şimdi söyleyin" yazınca komutu söyleyin, bitince bırakın. Kol cismi kendisi bulur, yolunu planlar ve taşır.
+
+| Söyleyin | Kol ne yapar |
+|---|---|
+| "Kırmızı küpü yeşil alana koy" | Cismi alıp yeşil alanın boş bir yerine koyar |
+| "Mavi silindiri al" | Cismi tutup kaldırır |
+| "Yeşil alana koy" | Elindeki cismi yeşil alana koyar |
+| "Tüm cisimleri yeşil alana koy" | Bütün cisimleri sırayla taşır; uzanamadığı olursa söyler |
+| "Beş santim yukarı", "sola git" | O yöne gider (söylenmezse 4 cm) |
+| "Bırak", "kapat", "başa dön" | Kıskacı açar, kapatır, ev konumuna döner |
+| Öğrettiğiniz hareketin adı | O hareketi tekrarlar |
+| **"Dur"** | Tuşu bırakmanızı beklemeden durur, cismi düşürmez |
+
+Renkler: kırmızı, mavi, yeşil, sarı, mor, turkuaz, pembe. Cisimler: küp, silindir, top. Anlamadığı cümlede kol hareket etmez.
+
+- Chrome ve internet gerekir; Chrome sesi yazıya çevirmek için **Google'a gönderir**. Yalnız tuş basılıyken dinler.
+- Acil durumda herhangi bir yön tuşu da kolu hemen durdurur.
+- **Tanıyıcı seçimi:** Gerçek mikrofonla 18 komutta Chrome ile bilgisayarda çalışan Vosk karşılaştırıldı; ikisi de 15 bildi. Vosk yaklaşık 37 MB indirme gerektirdiği için Chrome seçildi.
+- Taşıma planını zorlayan test: `testler` klasöründe `node ses_dayaniklilik.mjs 60`
+
+---
+
 ## Arduino kurulumu
 
 ### Bağlantılar (Arduino Uno / Nano)
@@ -262,7 +289,7 @@ npx playwright install chromium     # testler için başsız Chromium (~100 MB)
 npm test
 ```
 
-**Birim testleri (31 adet):**
+**Birim testleri (35 adet):**
 - Ters kinematik → düz kinematik aynı noktayı veriyor (0.01 mm).
 - Masadaki tüm cisimlere ve yeşil alana uzanılabiliyor; ulaşılamaz noktalar reddediliyor.
 - DH matris yöntemi analitik çözümle tüm çalışma alanında aynı sonucu veriyor; önceki çözümden başlayınca en fazla 3 iterasyonda sonuca ulaşıyor.
@@ -270,13 +297,14 @@ npm test
 - Blender modelinin eklem hiyerarşisi ve ölçüleri kinematikle uyumlu.
 - Vision jest tanıma: yukarı/aşağı/sol/sağ el yönleri, 2 parmakla ileri, 1 parmakla geri, yumrukla tutma ve taşıma, titreşim süzme. Yönler gerçek el fotoğraflarından ölçülen noktalarla da sınanır.
 
-**Tarayıcı testleri (18 adet)** gerçek Chromium'da çalışır:
+**Tarayıcı testleri (19 adet)** gerçek Chromium'da çalışır:
 - Sayfa hatasız açılıyor ve Blender modeli yükleniyor.
 - 3D modeldeki kıskaç, hesaplanan noktayla örtüşüyor.
 - Her tuş doğru eksende hareket ettiriyor ve hareket yumuşak.
 - Robot klavyeyle sürülüp bir cisim yeşil alana taşınıyor. Bu sırada sadece paneldeki yol tarifi takip ediliyor.
 - Ekran tuşları çalışıyor.
 - Sentetik el hareketleriyle kol doğru eksende gidiyor, cisim yumrukla tutulup taşınıyor ve bırakılıyor; vision açıkken klavye de çalışıyor.
+- Sesli komut: söylenen cisim taşınıyor, "dur" durduruyor, yedi cismin hepsi yeşil alana konuyor.
 - Göster, öğrensin: öğretilen taşıma 5 mm'den az sapmayla tekrarlanıyor, yön tuşu tekrarı durduruyor, kayıt sayfa yenilenince duruyor.
 - "Vision ile Yönet" düğmesi (sahte kamerayla) kamerayı açıyor ve el algılama modeli yükleniyor.
 - Test sonunda `testler/ekran_goruntusu.png` kaydediliyor.
@@ -426,3 +454,4 @@ Video: [hatali_dogru.mp4](../gorseller/hatali_dogru.mp4) · Ekran görüntüleri
 8. **Vision ile yönetme:** Kamera ve MediaPipe el algılama ile jest tanıma eklendi. Referans el fotoğraflarındaki hareketler (yukarı, aşağı, sola, sağa bakan açık el, kameraya yaklaşan el, yumruk) robot komutlarına çevrildi; yumrukla tutup taşıma ve el açınca bırakma eklendi. Klavye kontrolü aynen çalışıyor.
 9. **El algılama iyileştirildi:** Yön hesabı ve kıskaç bırakma düzeltildi, gerçek el fotoğraflarıyla test eklendi, panel üste alındı. Ayrıntılar: [Karşılaştığımız sorunlar ve çözümleri](#karşılaştığımız-sorunlar-ve-çözümleri).
 10. **Göster, öğrensin:** Kola bir iş bir kez gösteriliyor, kol kaydedip kendi başına tekrarlıyor.
+11. **Sesli komut:** T'ye basılı tutup Türkçe söylenen cismi kol kendisi bulup taşıyor.
