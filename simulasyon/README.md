@@ -147,6 +147,10 @@ Aşağıdaki jestlerle kolu yönetin; kalibrasyon gerekmez. Yönler sizin bakı�
 
 **Örnek: cisim taşıma.** Açık elle cismin üstüne gidip aşağı indirin, yumruk yapın (cisim tutulur), yumruğu yukarı kaydırıp kaldırın, sonra yumruğu kaydırarak ya da açık elle yön göstererek yeşil alana götürün. Alanın üstünde yumruk yapıp elinizi açınca cisim bırakılır. Cismi yeşil alanın dışında bırakmak için `Boşluk` tuşunu veya "Aç" düğmesini kullanın.
 
+**Canlı kamerayla gerçek kullanım** (5 kat hızlı; [tam hızda video](../gorseller/el_kontrol.mp4)):
+
+![Kol el hareketleriyle cisimleri yeşil alana taşıyor](../gorseller/el_kontrol.gif)
+
 **El fotoğraflarıyla test görüntüleri.** Fotoğraflar kamera görüntüsü yerine verildi; mor çizgiler MediaPipe'ın bulduğu noktalardır ve bütün hareketler bu algılamayla yapıldı. Görüntüler eski sürümdendir: ileri/geri o zaman eli yaklaştırıp uzaklaştırarak yapılıyordu, artık 2 ve 1 parmakla yapılır. Kol, cismin ve yeşil alanın üstüne klavyeyle götürüldü.
 
 ![El hareketleri ve robotun tepkisi](../gorseller/vision_el_hareketleri.png)
@@ -182,6 +186,10 @@ Videoda kamera yerine el fotoğrafları verildi ve el gerçek MediaPipe algılam
 ## Sesli komut
 
 Klavyede **T** tuşunu (veya paneldeki 🎤 düğmesini) **basılı tutun**, "Şimdi söyleyin" yazınca komutu söyleyin, bitince bırakın. Kol cismi kendisi bulur, yolunu planlar ve taşır.
+
+"Tüm cisimleri yeşil alana koy" komutu, gerçek mikrofonla (5 kat hızlı; [tam hızda video](../gorseller/ses_komut.mp4)):
+
+![Sesli komutla bütün cisimler taşınıyor](../gorseller/ses_komut.gif)
 
 | Söyleyin | Kol ne yapar |
 |---|---|

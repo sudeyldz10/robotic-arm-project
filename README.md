@@ -6,15 +6,17 @@
 
 ![Simülasyon](simulasyon/testler/ekran_goruntusu.png)
 
-El hareketleriyle yönetme (gerçek el fotoğraflarıyla test):
+**El hareketleriyle yönetme** (canlı kamerayla gerçek kullanım, 5 kat hızlı; [tam hızda video](gorseller/el_kontrol.mp4)):
 
-![El hareketleri ve robotun tepkisi](gorseller/vision_el_hareketleri.png)
+![Kol el hareketleriyle cisimleri yeşil alana taşıyor](gorseller/el_kontrol.gif)
 
 **Göster, öğrensin:** Kola bir işi bir kez gösterirsiniz, kol kaydedip kendi başına tekrarlar ([ayrıntılar](simulasyon/README.md#göster-öğrensin)).
 
 ![Göster, öğrensin](gorseller/ogret.gif)
 
-**Sesli komut:** T tuşunu basılı tutup "Kırmızı küpü yeşil alana koy" deyince kol cismi bulup taşır ([ayrıntılar](simulasyon/README.md#sesli-komut)).
+**Sesli komut:** T tuşunu basılı tutup "Kırmızı küpü yeşil alana koy" deyince kol cismi bulup taşır ([ayrıntılar](simulasyon/README.md#sesli-komut)). Aşağıda "tüm cisimleri yeşil alana koy" denmiş hali (5 kat hızlı; [tam hızda video](gorseller/ses_komut.mp4)):
+
+![Sesli komutla bütün cisimler taşınıyor](gorseller/ses_komut.gif)
 
 Yaşadığımız sorunlar ve nasıl çözdüğümüz, önce/sonra görselleri ve [yan yana videosuyla](gorseller/hatali_dogru.mp4): [Karşılaştığımız sorunlar](simulasyon/README.md#karşılaştığımız-sorunlar-ve-çözümleri)
 
