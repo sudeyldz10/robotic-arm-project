@@ -26,7 +26,6 @@ function dogrula(kosul, mesaj) { if (!kosul) throw new Error(mesaj); }
 const tarayici = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader',
   '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
 const sayfa = await tarayici.newPage({ viewport: { width: 1280, height: 800 } });
-await sayfa.addInitScript(() => { window.SpeechRecognition = class { constructor() { window.__tanima = this; } start() {} stop() {} }; });
 const hatalar = [];
 sayfa.on('pageerror', e => hatalar.push(e.message));
 sayfa.on('console', m => { if (m.type() === 'error') hatalar.push(m.text()); });
@@ -64,6 +63,12 @@ async function klavyeyleGit(hedef, tolerans = 3, zamanAsimi = 20000) {
     }
     throw new Error(`hedefe varılamadı: ${JSON.stringify(hedef)} -> ${JSON.stringify((await durum()).hedef)}`);
   } finally { for (const k of [...basili]) await birak(k); }
+}
+
+// Yeşil alanın üstüne git; önce ileri çık ki yol gövdenin dibindeki uzanılamayan bölgeden geçmesin
+async function alanaGit() {
+  const Z = await sayfa.evaluate(() => window.sim.ZONE);
+  await klavyeyleGit({ x: 150, z: 80 }, 8); await klavyeyleGit({ y: Z.y }, 8); await klavyeyleGit({ x: Z.x, y: Z.y }, 8);
 }
 
 await adim('Sayfa açılıyor, Blender modeli yükleniyor', async () => {
@@ -234,9 +239,9 @@ const elDurdur = () => sayfa.evaluate(() => { clearInterval(window.__vi); for (l
 await adim('Vision: el hareketleri kolu doğru eksende hareket ettiriyor', async () => {
   await sayfa.keyboard.press('KeyV'); await bekle(1200);
   await sayfa.evaluate(() => window.sim.visionSifirla());
-  await elGoster(sahteEl({ aci: 135 })); await bekle(800);           // kalibrasyon (çapraz el, kol durur)
+  await elGoster(sahteEl({ aci: 135 })); await bekle(800);           // çapraz el, kol durur
   const kontroller = [[{ aci: 90 }, 'z', +1, 'Yukarı'], [{ aci: -90 }, 'z', -1, 'Aşağı'], [{ aci: 180 }, 'y', +1, 'Sola'],
-                      [{ aci: 0 }, 'y', -1, 'Sağa'], [{ aci: 90, boy: 145 }, 'x', +1, 'İleri'], [{ aci: 90, boy: 65 }, 'x', -1, 'Geri']];
+                      [{ aci: 0 }, 'y', -1, 'Sağa'], [{ parmak: 2 }, 'x', +1, 'İleri'], [{ parmak: 1 }, 'x', -1, 'Geri']];
   for (const [el, ax, isaret, ad] of kontroller) {
     const once = (await durum()).hedef;
     await elGoster(sahteEl(el)); await bekle(500);
@@ -253,6 +258,37 @@ await adim('Vision: el hareketleri kolu doğru eksende hareket ettiriyor', async
   await elDurdur();
 });
 
+await adim('Vision: sahne fareyle çevrilince yönler ekrana göre kalıyor', async () => {
+  const cevir = async dx => { await sayfa.mouse.move(640, 700); await sayfa.mouse.down(); await sayfa.mouse.move(640 + dx, 700, { steps: 5 }); await sayfa.mouse.up(); await bekle(1500); };
+  await sayfa.keyboard.press('KeyV'); await bekle(1200);
+  await cevir(200);                                                 // 800 px yükseklikte 200 px = 90°
+  const once = (await durum()).hedef;
+  await elGoster(sahteEl({ parmak: 2 })); await bekle(500); await elDurdur(); await bekle(700);
+  const sonra = (await durum()).hedef, dx = sonra.x - once.x, dy = sonra.y - once.y;
+  await cevir(-200);
+  dogrula(Math.abs(dy) > 15 && Math.abs(dx) < Math.abs(dy) * .2, `90° dönük bakışta ileri: x ${dx.toFixed(1)}, y ${dy.toFixed(1)}`);
+  return `x ${dx.toFixed(1)}, y ${dy.toFixed(1)} mm`;
+});
+
+await adim('Vision: masaya yakınken yavaş, yakında cisim yokken yumruk kolu oynatmıyor', async () => {
+  const yol = async z => {
+    await sayfa.keyboard.press('KeyV'); await bekle(1200);
+    await klavyeyleGit({ z });
+    const once = (await durum()).hedef.x;
+    await elGoster(sahteEl({ parmak: 2 })); await bekle(600); await elDurdur(); await bekle(700);
+    return (await durum()).hedef.x - once;
+  };
+  const yuksek = await yol(110), alcak = await yol(30);
+  dogrula(alcak > 10 && alcak < yuksek * .65, `yüksekte ${yuksek.toFixed(0)} mm, masada ${alcak.toFixed(0)} mm`);
+  await sayfa.keyboard.press('KeyV'); await bekle(1200);
+  const once = (await durum()).hedef;
+  await elGoster(sahteEl({ yumruk: true })); await bekle(900);
+  const d = await durum();
+  dogrula(d.kiskac < 5 && ['x', 'y', 'z'].every(a => d.hedef[a] === once[a]), 'boşta yumruk kolu oynattı ya da kıskaç kapanmadı');
+  await elGoster(sahteEl({ aci: 135 })); await bekle(900); await elDurdur();
+  return `yüksekte ${yuksek.toFixed(0)} mm, masada ${alcak.toFixed(0)} mm`;
+});
+
 await adim('Vision açıkken klavye de çalışıyor', async () => {
   await elGoster(sahteEl({ aci: 90 }));                             // vision: yukarı
   const once = (await durum()).hedef;
@@ -265,18 +301,28 @@ await adim('Vision açıkken klavye de çalışıyor', async () => {
 await adim('Vision: yumrukla cismi tut, yumruğu kaydırarak taşı, eli açıp bırak', async () => {
   await sayfa.keyboard.press('KeyN'); await sayfa.keyboard.press('KeyV'); await bekle(1200);
   const d0 = await durum();
-  const c = d0.cisimler.filter(c => c.x > 100).sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))[0];
-  await klavyeyleGit({ x: c.x, y: c.y, z: 70 });
-  await klavyeyleGit({ x: c.x, y: c.y, z: c.h / 2 }, 2);
+  // çevresi en boş cisim; kıskaç tam üstüne değil ~25 mm yanına ve yukarısına getirilir, gerisini tutma yardımı yapar
+  const bosluk = c => Math.min(...d0.cisimler.filter(o => o !== c).map(o => Math.hypot(o.x - c.x, o.y - c.y)));
+  const c = d0.cisimler.filter(c => c.x > 100).sort((a, b) => bosluk(b) - bosluk(a))[0];
+  const yan = { x: c.x - 20, y: c.y - Math.sign(c.y) * 15 };
+  await klavyeyleGit({ ...yan, z: 70 });
+  await klavyeyleGit({ ...yan, z: c.h / 2 + 15 }, 2);
   await bekle(700);
-  await elGoster(sahteEl({ yumruk: true })); await bekle(900);
+  await elGoster(sahteEl({ yumruk: true })); await bekle(2000);
   let d = await durum();
   dogrula(d.tutulan === c.ad, `tutulan: ${d.tutulan}`);
   await elGoster(sahteEl({ yumruk: true, merkez: [320, 280] })); await bekle(600);   // yumruk yukarı kaydı
   await elGoster(sahteEl({ yumruk: true })); await bekle(700);
   d = await durum();
   dogrula(d.tutulan === c.ad && d.hedef.z > c.h / 2 + 30, `cisim kaldırılmadı (z=${d.hedef.z.toFixed(1)})`);
-  await elGoster(sahteEl({ aci: 135 })); await bekle(1500);                         // el açıldı: bırak
+  const onceY = d.hedef.y;
+  await elGoster(sahteEl({ aci: 0 })); await bekle(700);                            // yolda açık el, sağa: cisim düşmez
+  await elGoster(sahteEl({ aci: 135 })); await bekle(700);
+  d = await durum();
+  dogrula(d.tutulan === c.ad && d.hedef.y < onceY - 15, `açık elle taşırken cisim düştü ya da kol gitmedi (${d.tutulan})`);
+  await alanaGit();
+  await elGoster(sahteEl({ yumruk: true })); await bekle(500);
+  await elGoster(sahteEl({ aci: 135 })); await bekle(1500);                         // yeşil alanda el açıldı: bırak
   d = await durum();
   dogrula(d.tutulan === null && d.kiskac > 90, `bırakılmadı (kıskaç %${d.kiskac.toFixed(0)})`);
   await elDurdur();
@@ -297,7 +343,7 @@ await adim('Göster, öğrensin: öğretilen taşıma aynen tekrarlanıyor, yeni
   await klavyeyleGit({ z: c.h / 2 }, 2);
   await sayfa.keyboard.press('Space');
   await sayfa.waitForFunction(ad => window.sim.durum().tutulan === ad, c.ad, { timeout: 3000 });
-  await klavyeyleGit({ z: 80 }); await klavyeyleGit({ y: Z.y, x: Z.x }, 8); await klavyeyleGit({ z: 45 });
+  await klavyeyleGit({ z: 80 }); await alanaGit(); await klavyeyleGit({ z: 45 });
   await sayfa.keyboard.press('Space');
   const indi = () => sayfa.waitForFunction(ad => { const d = window.sim.durum(); return d.tutulan === null && d.alanda === 1 && !d.cisimler.find(c => c.ad === ad).dusuyor; }, c.ad, { timeout: 5000 });
   await indi();
@@ -330,50 +376,13 @@ await adim('Göster, öğrensin: öğretilen taşıma aynen tekrarlanıyor, yeni
   return `${c.ad}: tekrardaki sapma ${sapma.toFixed(2)} mm`;
 });
 
-await adim('Sesli komut: söylenen cisim taşınıyor, "dur" anında durduruyor, hepsi yeşil alana sığıyor', async () => {
-  // Mikrofon yerine sahte tanıyıcı: cümleler gerçek tanıyıcının olaylarıyla gelir
-  const soyle = (cumle, isFinal = true) => sayfa.evaluate(([c, f]) => {
-    const r = Object.assign([{ transcript: c }], { isFinal: f });
-    window.__tanima.onresult({ resultIndex: 0, results: [r] });
-    return document.getElementById('sesNot').textContent;
-  }, [cumle, isFinal]);
-  const bitti = ms => sayfa.waitForFunction(() => { const d = window.sim.durum(); return !d.oynuyor && d.cisimler.every(c => !c.dusuyor); }, null, { timeout: ms });
-  await sayfa.keyboard.press('KeyN'); await sayfa.keyboard.press('KeyV');
-  await sayfa.click('#sesBtn');
-  dogrula(/Dinliyorum/.test(await sayfa.textContent('#sesBtn')), 'dinleme açılmadı');
-  dogrula(/Anlamadım/.test(await soyle('bugün hava çok güzel')), 'anlamsız cümle kabul edildi');
-  dogrula(/Hangisi/.test(await soyle('küpü al')), 'birden çok küp varken sormadı');
-
-  await soyle('mavi silindiri yeşil alana koy');
-  await bitti(40000);
-  let d = await durum();
-  dogrula(d.alanda === 1, `alanda ${d.alanda} cisim var`);
-  const Z = await sayfa.evaluate(() => window.sim.ZONE), mavi = d.cisimler.find(c => c.ad === 'silindir-1');
-  dogrula(Math.abs(mavi.x - Z.x) < Z.s / 2 && Math.abs(mavi.y - Z.y) < Z.s / 2, 'taşınan cisim mavi silindir değil');
-
-  await soyle('kırmızı küpü al');
-  await sayfa.waitForFunction(() => window.sim.durum().tutulan === 'küp-0', null, { timeout: 20000 });
-  await soyle('dur', false);                                         // cümle bitmeden
-  d = await durum();
-  dogrula(!d.oynuyor && d.tutulan === 'küp-0', '"dur" durdurmadı ya da cisim düştü');
-
-  await soyle('hepsini yeşil alana koy');                            // eldeki küpten devam eder
-  await bitti(150000);
-  d = await durum();
-  dogrula(d.alanda === 7 && d.tutulan === null, `alanda ${d.alanda}/7`);
-  await sayfa.screenshot({ path: join(KOK, 'testler', 'ses_ekran_goruntusu.png') });
-  await sayfa.click('#sesBtn');
-  dogrula(/Sesli Komut/.test(await sayfa.textContent('#sesBtn')), 'dinleme kapanmadı');
-  return '7/7 cisim sesli komutla taşındı';
-});
-
 await adim('Vision ile Yönet düğmesi kamerayı açıyor ve el algılama modeli yükleniyor', async () => {
   await sayfa.click('#visionBtn');
   await sayfa.waitForFunction(() => /Vision açık/.test(document.getElementById('visionBtn').textContent)
     || /başlatılamadı|izni/.test(document.getElementById('visionNot').textContent), null, { timeout: 180000 });   // ilk açılışta ~17 MB iner
   dogrula(/Vision açık/.test(await sayfa.textContent('#visionBtn')), await sayfa.textContent('#visionNot'));
   dogrula(await sayfa.isVisible('#kamera'), 'kamera paneli görünmüyor');
-  await sayfa.waitForFunction(() => /Elinizi kameraya gösterin/.test(document.getElementById('jest').textContent), null, { timeout: 10000 });
+  await sayfa.waitForFunction(() => /El görünmüyor/.test(document.getElementById('jest').textContent), null, { timeout: 10000 });
   await sayfa.screenshot({ path: join(KOK, 'testler', 'vision_ekran_goruntusu.png') });
   await sayfa.click('#kameraKapat');
   dogrula(!(await sayfa.isVisible('#kamera')), 'kamera kapanmadı');

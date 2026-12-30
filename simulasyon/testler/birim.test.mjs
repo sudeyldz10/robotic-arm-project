@@ -264,47 +264,50 @@ test('robot_model.js güncel GLB dosyasını içeriyor', () => {
 // ---------------- Vision: el hareketi tanıma ----------------
 const EL = createRequire(import.meta.url)(join(KOK, 'el_kontrol.js'));
 const { sahteEl } = await import('./sahte_el.mjs');
-function kalibreDurum() {
-  const d = EL.olustur();
-  for (let i = 0; i < EL.KALIBRASYON_KARE + 2; i++) d.kare(sahteEl({ aci: 135 }));   // çapraz açık el: kol durur
-  return d;
-}
 const kareler = (d, el, n = 5) => { let r; for (let i = 0; i < n; i++) r = d.kare(el); return r; };
-
-test('vision: kalibrasyon bitene kadar kol hareket etmiyor', () => {
-  const d = EL.olustur();
-  let r;
-  for (let i = 0; i < EL.KALIBRASYON_KARE - 1; i++) r = d.kare(sahteEl({ aci: 90 }));
-  assert.equal(r.kalibre, false);
-  assert.equal(r.komutlar.size, 0);
-  r = d.kare(sahteEl({ aci: 90 }));
-  assert.equal(r.kalibre, true);
-});
 
 test('vision: referans fotoğraflardaki açık el yönleri doğru komutu veriyor', () => {
   for (const [aci, beklenen] of [[90, 'yukari'], [-90, 'asagi'], [180, 'sol'], [0, 'sag'], [100, 'yukari'], [-170, 'sol']]) {
-    const r = kareler(kalibreDurum(), sahteEl({ aci }));
+    const r = kareler(EL.olustur(), sahteEl({ aci }));
     assert.deepEqual([...r.komutlar], [beklenen], `açı ${aci}`);
   }
 });
 
 test('vision: çapraz el veya elin kaybolması kolu durduruyor', () => {
-  const d = kalibreDurum();
+  const d = EL.olustur();
   kareler(d, sahteEl({ aci: 90 }));
   assert.equal(kareler(d, sahteEl({ aci: 45 })).komutlar.size, 0);
   kareler(d, sahteEl({ aci: 90 }));
   assert.equal(kareler(d, null, EL.KAYIP_KARE).komutlar.size, 0);
 });
 
-test('vision: eli kameraya yaklaştırınca ileri, uzaklaştırınca geri', () => {
-  const d = kalibreDurum();
-  assert.deepEqual([...kareler(d, sahteEl({ aci: 90, boy: 145 })).komutlar], ['ileri']);
-  assert.deepEqual([...kareler(d, sahteEl({ aci: 90, boy: 65 })).komutlar], ['geri']);
-  assert.deepEqual([...kareler(d, sahteEl({ aci: 90, boy: 100 })).komutlar], ['yukari']);
+test('vision: 2 parmak ileri, 1 parmak geri; elin uzaklığı önemsiz', () => {
+  const d = EL.olustur();
+  assert.equal(kareler(d, sahteEl({ parmak: 1, aci: 180 })).komutlar.size, 0, 'yana bakan tek parmak: dur');
+  for (const boy of [60, 100, 150]) for (const aci of [90, 45]) {
+    assert.deepEqual([...kareler(d, sahteEl({ parmak: 2, boy, aci })).komutlar], ['ileri']);
+    assert.deepEqual([...kareler(d, sahteEl({ parmak: 1, boy, aci })).komutlar], ['geri']);
+  }
+  assert.deepEqual([...kareler(d, sahteEl({ boy: 150 })).komutlar], ['yukari']);
+});
+
+test('vision: ileri/geri sırasında üçüncü parmak görünse de kol yana kaymıyor, el tam açılınca yön değişiyor', () => {
+  for (const [parmak, komut] of [[2, 'ileri'], [1, 'geri']]) {
+    const d = EL.olustur();
+    kareler(d, sahteEl({ parmak, aci: 90 }));
+    assert.deepEqual([...kareler(d, sahteEl({ parmak: 3, aci: 0 })).komutlar], [komut]);
+    assert.deepEqual([...kareler(d, GERCEK.sag).komutlar], ['sag']);
+  }
+});
+
+test('vision: cisim tutulurken 1-2 parmak kıskacı açmıyor, açık el açıyor', () => {
+  const d = EL.olustur(), olaylar = [];
+  for (const p of [0, 2, 1, 0, 4]) for (let i = 0; i < 5; i++) olaylar.push(d.kare(sahteEl({ parmak: p })).kiskac);
+  assert.deepEqual(olaylar.filter(Boolean), ['kapat', 'kapat', 'ac']);
 });
 
 test('vision: yumruk kıskacı kapatıyor, el açılınca kıskaç açılıyor (bir kez)', () => {
-  const d = kalibreDurum();
+  const d = EL.olustur();
   const olaylar = [];
   for (let i = 0; i < 8; i++) olaylar.push(d.kare(sahteEl({ yumruk: true })).kiskac);
   assert.deepEqual(olaylar.filter(Boolean), ['kapat']);
@@ -316,16 +319,16 @@ test('vision: yumruk kıskacı kapatıyor, el açılınca kıskaç açılıyor (
 });
 
 test('vision: yumrukken el kaydırılınca tutulan cisim taşınıyor', () => {
-  const d = kalibreDurum();
+  const d = EL.olustur();
   kareler(d, sahteEl({ yumruk: true, merkez: [320, 360] }));
   assert.deepEqual([...kareler(d, sahteEl({ yumruk: true, merkez: [400, 360] })).komutlar], ['sag']);
   assert.deepEqual([...kareler(d, sahteEl({ yumruk: true, merkez: [240, 290] })).komutlar].sort(), ['sol', 'yukari']);
-  assert.deepEqual([...kareler(d, sahteEl({ yumruk: true, boy: 130 })).komutlar], ['ileri']);
+  assert.equal(kareler(d, sahteEl({ yumruk: true, boy: 130 })).komutlar.size, 0, 'yaklaşınca ileri gitmemeli');
   assert.equal(kareler(d, sahteEl({ yumruk: true })).komutlar.size, 0);
 });
 
 test('vision: tek karelik titreşim jesti değiştirmiyor', () => {
-  const d = kalibreDurum();
+  const d = EL.olustur();
   kareler(d, sahteEl({ aci: 90 }));
   const r = d.kare(sahteEl({ aci: -90 }));
   assert.deepEqual([...r.komutlar], ['yukari']);
@@ -336,56 +339,20 @@ const GERCEK = Object.fromEntries(Object.entries(JSON.parse(readFileSync(join(KO
   .map(([ad, lm]) => [ad, lm.map(([x, y]) => ({ x, y, z: 0 }))]));
 
 test('vision: gerçek el fotoğrafları doğru komutu veriyor (bilek bükükken sağa dahil)', () => {
-  for (const [ad, beklenen] of [['yukari', 'yukari'], ['asagi', 'asagi'], ['sol', 'sol'], ['sag', 'sag'], ['yakin', 'ileri'], ['uzak', 'geri']]) {
+  for (const [ad, beklenen] of [['yukari', 'yukari'], ['asagi', 'asagi'], ['sol', 'sol'], ['sag', 'sag'], ['yakin', 'yukari'], ['uzak', 'yukari'],
+    ['asagi_tek', 'asagi'], ['asagi_cift', 'asagi'], ['iki_parmak', 'ileri'], ['tek_parmak', 'geri']]) {
     const d = EL.olustur();
-    kareler(d, GERCEK.yukari, EL.KALIBRASYON_KARE);
     assert.deepEqual([...kareler(d, GERCEK[ad]).komutlar], [beklenen], ad);
   }
   const d = EL.olustur();
-  kareler(d, GERCEK.yukari, EL.KALIBRASYON_KARE);
   assert.equal(kareler(d, GERCEK.yumruk).jest, 'yumruk');
   assert.equal(d.komutlar.size, 0);
 });
 
 test('vision: yumrukken el bir an kaybolsa da el açılınca kıskaç açılıyor', () => {
-  const d = kalibreDurum();
+  const d = EL.olustur();
   kareler(d, sahteEl({ yumruk: true }));
   const olaylar = [];
   for (const el of [...Array(EL.KAYIP_KARE + 2).fill(null), ...Array(8).fill(sahteEl({ aci: 135 }))]) olaylar.push(d.kare(el).kiskac);
   assert.deepEqual(olaylar.filter(Boolean), ['ac']);
-});
-
-// ---------------- Sesli komut ----------------
-const SES = createRequire(import.meta.url)(join(KOK, 'sesli_komut.js'));
-
-test('ses: Türkçe cümleler doğru komuta çevriliyor', () => {
-  for (const [cumle, beklenen] of [
-    ['Kırmızı küpü yeşil alana koy.', { tip: 'tasi', renk: 0, sekil: 'küp' }],
-    ['yeşil topu yeşil alana götür', { tip: 'tasi', renk: 2, sekil: 'top' }],
-    ['MAVİ SİLİNDİRİ AL', { tip: 'al', renk: 1, sekil: 'silindir' }],
-    ['sarı olanı taşı', { tip: 'tasi', renk: 3, sekil: null }],
-    ['yeşil alana koy', { tip: 'tasi', renk: null, sekil: null }],
-    ['hepsini yeşil alana koy', { tip: 'hepsi', renk: null, sekil: null }], ['bütün cisimleri topla', { tip: 'hepsi', renk: null, sekil: null }],
-    ['tüm cisimleri yeşil alana koy', { tip: 'hepsi', renk: null, sekil: null }], ['cisimleri yeşil alana koy', { tip: 'hepsi', renk: null, sekil: null }],
-    ['her şeyi yeşil alana koy', { tip: 'hepsi', renk: null, sekil: null }], ['tüm küpleri yeşil alana koy', { tip: 'hepsi', renk: null, sekil: 'küp' }],
-    ['bütün topları topla', { tip: 'hepsi', renk: null, sekil: 'top' }],
-    ['beş santim yukarı çık', { tip: 'yon', yon: 'yukari', mm: 50 }], ['sağa 30 milimetre git', { tip: 'yon', yon: 'sag', mm: 30 }],
-    ['sola git', { tip: 'yon', yon: 'sol', mm: 40 }],
-    ['bırak', { tip: 'ac' }], ['kıskacı kapat', { tip: 'kapat' }], ['başa dön', { tip: 'sifirla' }],
-    ['tamam dur artık', { tip: 'dur' }], ['kırmızı küpü bırakma dur', { tip: 'dur' }],
-    ['bugün hava çok güzel', null], ['kırmızı küp', null], ['', null],
-  ]) assert.deepEqual(SES.coz(cumle), beklenen, cumle);
-});
-
-test('ses: öğretilmiş hareket adıyla çağrılıyor, uzun ad öncelikli', () => {
-  const adlar = ['Küpü taşı', 'küpü taşı hızlı', 'el salla'];
-  assert.deepEqual(SES.coz('küpü taşı', adlar), { tip: 'oynat', i: 0 });
-  assert.deepEqual(SES.coz('Küpü taşı hızlı!', adlar), { tip: 'oynat', i: 1 });
-  assert.deepEqual(SES.coz('şimdi el salla', adlar), { tip: 'oynat', i: 2 });
-  assert.deepEqual(SES.coz('el salla ama dur', adlar), { tip: 'dur' });
-});
-
-test('ses: renk adları simülasyondaki renk sayısıyla eşleşiyor', () => {
-  const html = readFileSync(join(KOK, 'simulasyon.html'), 'utf8');
-  assert.equal(html.match(/const RENKLER = \[([^\]]+)\]/)[1].split(',').length, SES.RENK.length);
 });

@@ -19,15 +19,14 @@ Klavyeyle veya kamerayla (el hareketleri) yönetilen 4 eksenli (taban, omuz, dir
 3. [Simülasyonu kullanma](#simülasyonu-kullanma)
 4. [Vision ile yönetme (el hareketleri)](#vision-ile-yönetme-el-hareketleri)
 5. [Göster, öğrensin](#göster-öğrensin)
-6. [Sesli komut](#sesli-komut)
-7. [Arduino kurulumu](#arduino-kurulumu)
-8. [Simülasyon ile Arduino'yu bağlama](#simülasyon-ile-arduinoyu-bağlama)
-9. [Testler](#testler)
-10. [Robot modelini değiştirme (Blender)](#robot-modelini-değiştirme-blender)
-11. [Teknik ayrıntılar](#teknik-ayrıntılar)
-12. [Sorun giderme](#sorun-giderme)
-13. [Karşılaştığımız sorunlar ve çözümleri](#karşılaştığımız-sorunlar-ve-çözümleri)
-14. [Proje geçmişi: ne yaptık](#proje-geçmişi-ne-yaptık)
+6. [Arduino kurulumu](#arduino-kurulumu)
+7. [Simülasyon ile Arduino'yu bağlama](#simülasyon-ile-arduinoyu-bağlama)
+8. [Testler](#testler)
+9. [Robot modelini değiştirme (Blender)](#robot-modelini-değiştirme-blender)
+10. [Teknik ayrıntılar](#teknik-ayrıntılar)
+11. [Sorun giderme](#sorun-giderme)
+12. [Karşılaştığımız sorunlar ve çözümleri](#karşılaştığımız-sorunlar-ve-çözümleri)
+13. [Proje geçmişi: ne yaptık](#proje-geçmişi-ne-yaptık)
 
 ---
 
@@ -37,8 +36,7 @@ Klavyeyle veya kamerayla (el hareketleri) yönetilen 4 eksenli (taban, omuz, dir
 simulasyon/
 ├── simulasyon.html          3D simülasyon (çift tıklayıp açılır)
 ├── kinematik.js             Ters/düz kinematik (analitik + DH matris/Jacobian)
-├── el_kontrol.js            Vision: el noktalarından jest tanıma (yön, mesafe, yumruk)
-├── sesli_komut.js           Türkçe cümleden robot komutu çıkarma
+├── el_kontrol.js            Vision: el noktalarından jest tanıma (yön, parmak sayısı, yumruk)
 ├── robot_model.js           Blender modeli, HTML'e gömülü hali (otomatik üretilir)
 ├── robot_kol.glb            Blender'dan dışa aktarılan 3D model
 ├── robot_kol/
@@ -52,7 +50,6 @@ simulasyon/
 └── testler/
     ├── birim.test.mjs       Kinematik, Arduino ve model testleri
     ├── tarayici_testi.mjs   Chromium'da uçtan uca test
-    ├── ses_dayaniklilik.mjs "Tüm cisimleri koy" komutunu zorlayan test
     ├── sahte_el.mjs         Testler için sentetik el noktaları
     ├── el_ornekleri.json    Gerçek el fotoğraflarından ölçülen el noktaları
     ├── arduino_mock/        Arduino kodunu bilgisayarda çalıştırmak için sahte kütüphaneler
@@ -123,30 +120,31 @@ Aynı komutlar paneldeki **ekran tuşlarıyla** da verilebilir.
 
 Üst paneldeki **"Vision ile Yönet"** düğmesine basın. Chrome kamera izni ister; izin verince sağ üstte kamera görüntüsü açılır ve eliniz iskelet çizgileriyle gösterilir. El algılama Google **MediaPipe Hand Landmarker** ile tarayıcıda, gerçek zamanlı yapılır (görüntü hiçbir yere gönderilmez; ilk açılışta model internetten indirilir).
 
-1. **Kalibrasyon:** Açık elinizi, parmaklar yukarıda, normal mesafede kameraya gösterin. Panelde "Kalibrasyon %100" olunca elin normal boyu kaydedilir. Bu sırada kol hareket etmez. Oturduğunuz yer değişirse **"Yeniden kalibre et"** düğmesine basın.
-2. Aşağıdaki jestlerle kolu yönetin. Yönler sizin bakış açınıza göredir (kamera görüntüsü ayna gibi).
+Aşağıdaki jestlerle kolu yönetin; kalibrasyon gerekmez. Yönler sizin bakış açınıza göredir (kamera görüntüsü ayna gibi). Sahneyi fareyle çevirirseniz el yönleri ekrana göre kalır; klavye tuşları masadaki okları izler.
 
 | El hareketi | Robot |
 |---|---|
 | Açık el, parmaklar **yukarı** | Yukarı |
 | Açık el, parmaklar **aşağı** | Aşağı |
 | Açık el, parmaklar **sola** / **sağa** (yan tutulmuş el) | Sola / Sağa |
-| Açık eli kameraya **yaklaştır** | İleri |
-| Açık eli kameradan **uzaklaştır** | Geri |
-| **Yumruk** yap | Kıskaç kapanır, cisim tutulur (kol durur) |
-| Yumruk yapılıyken eli **kaydır** (yukarı/aşağı/sola/sağa, yaklaştır/uzaklaştır) | Tutulan cismi o yöne taşır |
-| Eli **aç** | Kıskaç açılır, cisim bırakılır |
+| **2 parmak** yukarı göster (işaret + orta) | İleri; tutulan cisim bırakılmaz |
+| **1 parmak** yukarı göster (işaret) | Geri; tutulan cisim bırakılmaz |
+| **Yumruk** yap | Cisim 4 cm'den yakınsa kol kendini üstüne hizalar, kıskaç kapanır ve cisim tutulur |
+| Yumruk yapılıyken eli **kaydır** (yukarı/aşağı/sola/sağa) | Tutulan cismi o yöne taşır |
+| Yeşil alanın üstünde yumruk yapıp eli **aç** | Kıskaç açılır, cisim bırakılır |
+| Cisim tutulurken başka yerde açık el | Cisim düşmez; el yönü kolu yönlendirir |
 | Eli çapraz tut veya kadrajdan çıkar | Dur |
 
+- Masaya yakınken (5 cm'nin altında, elinde cisim yokken) kol el hareketleriyle daha yavaş gider; hizalamak kolaylaşır. Klavye hızı değişmez.
 - Bir jestin geçerli olması için art arda 3 karede görülmesi gerekir; tek karelik titremeler yok sayılır.
 - Arduino bağlıysa vision ile yapılan her hareket, klavyedeki gibi `P x,y,z,kıskaç` komutuyla gerçek kola gider.
 - Klavye ve ekran tuşları vision açıkken de çalışır; ikisi birlikte kullanılabilir.
 - Yumruğu kameraya **açık el gösterdikten sonra** yapın: model yumruğu tek başına bulmakta zorlanır, açık elden geçişi ise takip eder.
-- En iyi sonuç için eliniz kadrajın içinde, tamamı görünür ve iyi aydınlatılmış olsun. Eşik değerleri `el_kontrol.js` başındadır (`YON_ACI`, `YATAY_ACI`, `YAKIN`, `UZAK`, `YUMRUK_KAYMA` …).
+- En iyi sonuç için eliniz kadrajın içinde, tamamı görünür ve iyi aydınlatılmış olsun. Eşik değerleri `el_kontrol.js` başındadır (`YON_ACI`, `YATAY_ACI`, `YUMRUK_KAYMA` …).
 
-**Örnek: cisim taşıma.** Açık elle cismin üstüne gidip aşağı indirin, yumruk yapın (cisim tutulur), yumruğu yukarı kaydırıp kaldırın, sonra yumruğu sola/sağa kaydırarak yeşil alana götürün ve elinizi açarak bırakın.
+**Örnek: cisim taşıma.** Açık elle cismin üstüne gidip aşağı indirin, yumruk yapın (cisim tutulur), yumruğu yukarı kaydırıp kaldırın, sonra yumruğu kaydırarak ya da açık elle yön göstererek yeşil alana götürün. Alanın üstünde yumruk yapıp elinizi açınca cisim bırakılır. Cismi yeşil alanın dışında bırakmak için `Boşluk` tuşunu veya "Aç" düğmesini kullanın.
 
-**El fotoğraflarıyla test görüntüleri.** Fotoğraflar kamera görüntüsü yerine verildi; mor çizgiler MediaPipe'ın bulduğu noktalardır ve bütün hareketler bu algılamayla yapıldı. "Uzak" karesi yukarı fotoğrafının küçültülmüş halidir. Kol, cismin ve yeşil alanın üstüne klavyeyle götürüldü.
+**El fotoğraflarıyla test görüntüleri.** Fotoğraflar kamera görüntüsü yerine verildi; mor çizgiler MediaPipe'ın bulduğu noktalardır ve bütün hareketler bu algılamayla yapıldı. Görüntüler eski sürümdendir: ileri/geri o zaman eli yaklaştırıp uzaklaştırarak yapılıyordu, artık 2 ve 1 parmakla yapılır. Kol, cismin ve yeşil alanın üstüne klavyeyle götürüldü.
 
 ![El hareketleri ve robotun tepkisi](../gorseller/vision_el_hareketleri.png)
 
@@ -175,65 +173,6 @@ Tam hızda video: [ogret.mp4](../gorseller/ogret.mp4)
 ![Öğretme adımları](../gorseller/ogret_adimlar.png)
 
 Videoda kamera yerine el fotoğrafları verildi ve el gerçek MediaPipe algılamasıyla tanındı. Cismin ve yeşil alanın üstüne son yaklaşma klavyeyle yapıldı.
-
----
-
-## Sesli komut
-
-Üst paneldeki **"🎤 Sesli Komut"** düğmesine basın, mikrofon izni verin ve Türkçe söyleyin. Kol cismi kendisi bulur, yolunu planlar ve taşır.
-
-![Sesli komutla cisim taşıma](../gorseller/ses.gif)
-
-Tam hızda video: [ses.mp4](../gorseller/ses.mp4)
-
-| Söyleyin | Kol ne yapar |
-|---|---|
-| "Kırmızı küpü yeşil alana koy" | Cismi alıp yeşil alanın boş bir yerine koyar |
-| "Mavi silindiri al" | Cismi tutup kaldırır |
-| "Yeşil alana koy" | Elindeki cismi yeşil alana koyar |
-| "Tüm cisimleri yeşil alana koy", "hepsini topla" | Bütün cisimleri sırayla taşır; uzanamadığı olursa söyler |
-| "Tüm küpleri yeşil alana koy" | Yalnız o türdekileri taşır |
-| "Beş santim yukarı", "sola git" | O yöne gider (söylenmezse 4 cm) |
-| "Bırak", "kapat", "başa dön" | Kıskacı açar, kapatır, ev konumuna döner |
-| Öğrettiğiniz hareketin adı | O hareketi tekrarlar |
-| **"Dur"** | Cümlenin bitmesini beklemeden durur, cismi düşürmez |
-
-Renkler: kırmızı, mavi, yeşil, sarı, mor, turkuaz, pembe. Cisimler: küp, silindir, top. Birden çok cisim uyuyorsa kol "Hangisi?" diye sorar; anlamadığı cümlede hareket etmez.
-
-![Sesli komut adımları](../gorseller/ses_adimlar.png)
-
-"Hepsini yeşil alana koy" komutunun sonucu:
-
-![Yedi cismin hepsi yeşil alanda](testler/ses_ekran_goruntusu.png)
-
-### "Tüm cisimleri yeşil alana koy" denemesi
-
-![Tüm cisimler yeşil alana taşınıyor](../gorseller/ses_tumu.gif)
-
-Video (3 kat hızlı): [ses_tumu.mp4](../gorseller/ses_tumu.mp4) · Adımlar: [ses_tumu_adimlar.png](../gorseller/ses_tumu_adimlar.png)
-
-60 rastgele dizilişin 60'ında yedi cismin yedisi de taşındı. 10 farklı söyleyiş ve 5 zor durum da denendi; ilk halinde başarısız olanlar düzeltildi (solda hatalı, sağda doğru):
-
-![Hatalı ve doğru sesli komutlar](../gorseller/ses_hatali_dogru.png)
-
-Yan yana video (3 kat hızlı): [ses_hatali_dogru.mp4](../gorseller/ses_hatali_dogru.mp4)
-
-| Başarısız olan | Çözüm |
-|---|---|
-| "Cisimleri…" ve "her şeyi yeşil alana koy" anlaşılmıyordu | Bu söyleyişler eklendi |
-| "Tüm küpleri koy" deyince her şeyi taşıyordu | Yalnız söylenen tür taşınıyor |
-| Alana eğri konmuş cisimler varsa hiçbirini taşımıyordu | Önce eğri duranlar düzeltilip yer açılıyor |
-| Tek cisim uzaktaysa hiçbirini taşımıyordu | Diğerleri taşınıyor, alınamayan söyleniyor |
-| Üst üste bırakılan cisimler iç içe geçiyordu | Düşme hesabı düzeltildi |
-
-Tekrar denemek için `testler` klasöründe: `node ses_dayaniklilik.mjs 60`
-
-### Bilinmesi gerekenler
-
-- Chrome gerekir. Chrome sesi yazıya çevirmek için **Google'a gönderir**; internet olmadan çalışmaz.
-- Acil durumda sese güvenmeyin: herhangi bir yön tuşu da kolu hemen durdurur.
-- Cisimlerin yerini simülasyon bilir. Gerçek masadaki cisimleri kol görmez; gerçek kolla kullanırken cisimler simülasyondaki yerlerinde olmalıdır.
-- Videoda cümleler mikrofondan değil testten verildi; gerçek mikrofonla henüz denenmedi.
 
 ---
 
@@ -323,22 +262,21 @@ npx playwright install chromium     # testler için başsız Chromium (~100 MB)
 npm test
 ```
 
-**Birim testleri (33 adet):**
+**Birim testleri (31 adet):**
 - Ters kinematik → düz kinematik aynı noktayı veriyor (0.01 mm).
 - Masadaki tüm cisimlere ve yeşil alana uzanılabiliyor; ulaşılamaz noktalar reddediliyor.
 - DH matris yöntemi analitik çözümle tüm çalışma alanında aynı sonucu veriyor; önceki çözümden başlayınca en fazla 3 iterasyonda sonuca ulaşıyor.
 - Arduino kodu bilgisayarda uyarısız derleniyor ve simülasyonla aynı açıları hesaplıyor. Tüm tuş komutları, sıfırlama, sınır uyarısı ve `P` komutu doğru çalışıyor; bozuk komutlar yok sayılıyor.
 - Blender modelinin eklem hiyerarşisi ve ölçüleri kinematikle uyumlu.
-- Vision jest tanıma: yukarı/aşağı/sol/sağ el yönleri, yaklaştırma/uzaklaştırma, yumrukla tutma ve taşıma, kalibrasyon, titreşim süzme. Yönler gerçek el fotoğraflarından ölçülen noktalarla da sınanır.
+- Vision jest tanıma: yukarı/aşağı/sol/sağ el yönleri, 2 parmakla ileri, 1 parmakla geri, yumrukla tutma ve taşıma, titreşim süzme. Yönler gerçek el fotoğraflarından ölçülen noktalarla da sınanır.
 
-**Tarayıcı testleri (17 adet)** gerçek Chromium'da çalışır:
+**Tarayıcı testleri (18 adet)** gerçek Chromium'da çalışır:
 - Sayfa hatasız açılıyor ve Blender modeli yükleniyor.
 - 3D modeldeki kıskaç, hesaplanan noktayla örtüşüyor.
 - Her tuş doğru eksende hareket ettiriyor ve hareket yumuşak.
 - Robot klavyeyle sürülüp bir cisim yeşil alana taşınıyor. Bu sırada sadece paneldeki yol tarifi takip ediliyor.
 - Ekran tuşları çalışıyor.
 - Sentetik el hareketleriyle kol doğru eksende gidiyor, cisim yumrukla tutulup taşınıyor ve bırakılıyor; vision açıkken klavye de çalışıyor.
-- Sesli komut: cümleler doğru komuta çevriliyor, söylenen cisim taşınıyor, "dur" durduruyor, yedi cismin hepsi yeşil alana konuyor.
 - Göster, öğrensin: öğretilen taşıma 5 mm'den az sapmayla tekrarlanıyor, yön tuşu tekrarı durduruyor, kayıt sayfa yenilenince duruyor.
 - "Vision ile Yönet" düğmesi (sahte kamerayla) kamerayı açıyor ve el algılama modeli yükleniyor.
 - Test sonunda `testler/ekran_goruntusu.png` kaydediliyor.
@@ -411,7 +349,7 @@ Kıskacın her zaman yatay kalmasını θ4 = −(θ2+θ3) kısıtı sağlar.
 | Bir eklem ters dönüyor | `robot_kol.ino` içinde o eklemin `_YON` değerini `-1` yapın. |
 | Simülasyonda robot basit kutulardan oluşuyor | Blender modeli yüklenememiş. `robot_model.js` dosyasının `simulasyon.html` ile aynı klasörde olduğundan emin olun. |
 | "Kamera izni verilmedi" | Adres çubuğundaki kamera simgesinden izin verin. macOS'ta Sistem Ayarları → Gizlilik ve Güvenlik → Kamera'dan Chrome'a izin verin. |
-| Vision el algılamıyor / yanlış yön | Elinizin tamamı kadrajda ve iyi aydınlatılmış olsun. "Yeniden kalibre et" düğmesine basın. |
+| Vision el algılamıyor / yanlış yön | Elinizin tamamı kadrajda ve iyi aydınlatılmış olsun. |
 | Simülasyon boş/siyah | İnternet bağlantısını kontrol edin (3D kütüphanesi CDN'den yüklenir). |
 
 ---
@@ -457,7 +395,22 @@ Video: [hatali_dogru.mp4](../gorseller/hatali_dogru.mp4) · Ekran görüntüleri
 **7. Testler yavaş bilgisayarda kalıyordu.** Bilgisayar pilde ve güç tasarrufundayken simülasyon gerçek zamanın gerisinde kaldı, sabit süre bekleyen testler hata verdi.
 *Çözüm:* Testler artık simülasyonun kendi saatine göre bekliyor.
 
-**Henüz denenmeyenler:** Canlı kamera, gerçek mikrofon ve bu sürümle gerçek kol. Parmaklar kadrajdan taşarsa el bazen yine bulunamıyor.
+**8. İleri/geri zordu.** Eli kameraya yaklaştırıp uzaklaştırmak zor ayarlanıyordu.
+*Çözüm:* 2 parmak ileri, 1 parmak geri oldu, kalibrasyon kalktı.
+
+**9. Cisim yeşil alana götürülürken düşüyordu.** Yumruk bir an açık görününce ya da açık elle yön gösterilince kıskaç açılıyordu.
+*Çözüm:* Tutulan cisim el hareketiyle yalnız yeşil alanın üstünde bırakılıyor.
+
+**10. İleri/geri giderken kol yana kayıyor gibi görünüyordu.** Kamera kola çapraz baktığı için düz ileri hareket ekranda sağa kayıyordu.
+*Çözüm:* Kamera kolun tam arkasına alındı. İleri/geri sırasında üçüncü parmağın bir an görünmesi de artık kolu yana götürmüyor.
+
+**11. El aşağı bakarken kol ileri/geri gidiyordu.** Aşağı sarkan elin bazı parmakları kameraya kısa göründüğü için 1-2 parmak sanılıyordu. Sahne fareyle çevrilince yönler de ekrana uymuyordu.
+*Çözüm:* İleri/geri yalnız parmaklar yukarı bakarken geçerli. El yönleri artık ekrana göre.
+
+**12. Cisme hizalanmak zordu.** Kol cismin yanından geçip gidiyor, kıskaç boş kapanıyordu.
+*Çözüm:* El ile masaya yakınken kol yavaşlıyor. Yumruk yapınca yakındaki cisme kendisi hizalanıyor.
+
+**Henüz denenmeyenler:** Bu sürümle gerçek kol. Parmaklar kadrajdan taşarsa el bazen yine bulunamıyor.
 
 ---
 
@@ -473,4 +426,3 @@ Video: [hatali_dogru.mp4](../gorseller/hatali_dogru.mp4) · Ekran görüntüleri
 8. **Vision ile yönetme:** Kamera ve MediaPipe el algılama ile jest tanıma eklendi. Referans el fotoğraflarındaki hareketler (yukarı, aşağı, sola, sağa bakan açık el, kameraya yaklaşan el, yumruk) robot komutlarına çevrildi; yumrukla tutup taşıma ve el açınca bırakma eklendi. Klavye kontrolü aynen çalışıyor.
 9. **El algılama iyileştirildi:** Yön hesabı ve kıskaç bırakma düzeltildi, gerçek el fotoğraflarıyla test eklendi, panel üste alındı. Ayrıntılar: [Karşılaştığımız sorunlar ve çözümleri](#karşılaştığımız-sorunlar-ve-çözümleri).
 10. **Göster, öğrensin:** Kola bir iş bir kez gösteriliyor, kol kaydedip kendi başına tekrarlıyor.
-11. **Sesli komut:** Türkçe cümleyle söylenen cismi kol kendisi bulup taşıyor.
