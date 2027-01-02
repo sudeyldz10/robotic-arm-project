@@ -1,9 +1,9 @@
 {
-  "name": "robot-kol-testleri",
+  "name": "robot-arm-tests",
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test birim.test.mjs && node tarayici_testi.mjs"
+    "test": "node --test unit.test.mjs && node browser_test.mjs"
   },
   "devDependencies": {
     "playwright": "^1.50.0"

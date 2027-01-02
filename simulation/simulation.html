@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4 DOF Robot Arm Simulation</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; overflow: hidden; font-family: system-ui, -apple-system, sans-serif; background: #1b1e23; color: #e6e8eb; }
+  /* Panel on top, camera below it on the right; the gap lets the mouse through to the 3D scene */
+  #top { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; flex-direction: column;
+         align-items: flex-end; gap: 10px; pointer-events: none; }
+  #top > * { pointer-events: auto; }
+  #panel { width: 100%; background: rgba(18, 20, 24, .9); border: 1px solid #2e333b; border-radius: 10px;
+           padding: 10px 16px; font-size: 12px; line-height: 1.4;
+           display: grid; grid-template-columns: repeat(auto-fit, minmax(225px, 1fr)); gap: 10px 16px; }
+  @media (min-width: 1200px) { #panel { grid-template-columns: 1.27fr repeat(5, 1fr); } }
+  h1 { font-size: 15px; margin: 0 0 4px; font-weight: 600; }
+  h2 { font-size: 12px; margin: 0 0 6px; color: #9aa3ad; font-weight: 600; }
+  table { border-collapse: collapse; width: 100%; }
+  td { padding: 1px 0; white-space: nowrap; }
+  td:last-child { text-align: right; }
+  kbd { background: #2c323b; border: 1px solid #454d58; border-bottom-width: 2px; border-radius: 4px;
+        padding: 0 5px; font: 11px/1.6 ui-monospace, monospace; }
+  .pad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+  .pad button, .wide { background: #2a3038; color: #e6e8eb; border: 1px solid #3c444f; border-radius: 6px;
+        padding: 7px 2px; font-size: 12px; cursor: pointer; user-select: none; touch-action: none; }
+  .pad button:active, .pad button.on { background: #f28c28; color: #111; border-color: #f28c28; }
+  .wide { width: 100%; margin-top: 6px; padding: 8px; }
+  .wide:disabled { opacity: .45; cursor: default; }
+  .wide.recording { background: #b3261e; border-color: #e0524a; }
+  .wide.listening { background: #b3261e; border-color: #e0524a; }
+  .field { width: 100%; min-width: 0; margin-top: 6px; padding: 6px; font-size: 12px; color: #e6e8eb; background: #1b2027; border: 1px solid #3c444f; border-radius: 6px; }
+  .pair { display: flex; gap: 5px; }
+  .wide.connected { background: #1f6f43; border-color: #2a9d5c; }
+  .mono { font-family: ui-monospace, monospace; font-size: 12px; }
+  #score.complete { color: #4cd17f; font-weight: 600; }
+  #hint { color: #f2c14e; margin-top: 4px; min-height: 1.45em; }
+  #hint.over { color: #4cd17f; }
+  .note { color: #8a929c; font-size: 11px; margin-top: 6px; }
+  .wide.vision.open { background: #6a3fb5; border-color: #8f63dd; }
+  #camera { width: 340px; background: rgba(18, 20, 24, .92);
+            border: 1px solid #2e333b; border-radius: 10px; padding: 10px; font-size: 12px; display: none; }
+  #camera.open { display: block; }
+  #cameraBox { position: relative; width: 320px; height: 240px; border-radius: 6px; overflow: hidden; background: #000; }
+  #cameraBox video, #cameraBox canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+  #gesture { font-size: 15px; font-weight: 600; margin: 8px 0 2px; color: #c9a6ff; }
+  #camera table td { padding: 1px 0; color: #b8c0c8; }
+  #camera .row { display: flex; gap: 6px; margin-top: 6px; }
+  #camera .row .wide { margin-top: 0; padding: 6px; }
+</style>
+<script type="importmap">
+{ "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="top">
+<div id="panel">
+  <div>
+  <h1>4 DOF Robot Arm</h1>
+  <table>
+    <tr><td>Up / Down</td><td><kbd>W</kbd> <kbd>S</kbd></td></tr>
+    <tr><td>Left / Right</td><td><kbd>A</kbd> <kbd>D</kbd> &nbsp;<kbd>←</kbd> <kbd>→</kbd></td></tr>
+    <tr><td>Forward / Back</td><td><kbd>R</kbd> <kbd>F</kbd> &nbsp;<kbd>↑</kbd> <kbd>↓</kbd></td></tr>
+    <tr><td>Gripper open/close</td><td><kbd>O</kbd> <kbd>K</kbd> &nbsp;<kbd>Space</kbd></td></tr>
+    <tr><td>Reset (home)</td><td><kbd>V</kbd></td></tr>
+    <tr><td>Shuffle objects</td><td><kbd>N</kbd></td></tr>
+  </table>
+  </div>
+
+  <div>
+  <h2>ON-SCREEN BUTTONS</h2>
+  <div class="pad">
+    <button data-act="up">Up</button>
+    <button data-act="forward">Forward</button>
+    <button data-act="down">Down</button>
+    <button data-act="open">Open</button>
+    <button data-act="left">Left</button>
+    <button data-act="back">Back</button>
+    <button data-act="right">Right</button>
+    <button data-act="close">Close</button>
+  </div>
+  <button class="wide" id="reset">Reset</button>
+  </div>
+
+  <div>
+  <h2>VISION AND VOICE</h2>
+  <button class="wide vision" id="visionBtn">Control with Vision</button>
+  <div class="note" id="visionNote">Use hand gestures; the keyboard works too.</div>
+  <button class="wide" id="voiceBtn">🎤 Hold and speak (T)</button>
+  <div class="note" id="voiceNote" aria-live="polite">"Put the red cube in the green zone". Audio goes to Google to be transcribed.</div>
+  </div>
+
+  <div>
+  <h2>TEACH BY SHOWING</h2>
+  <div class="pair"><input class="field" id="recordingName" maxlength="30" placeholder="Motion name" aria-label="Motion name"><button class="wide" id="recordBtn">● Record</button></div>
+  <select class="field" id="recordingSelect" aria-label="Saved motions"></select>
+  <div class="pair"><button class="wide" id="playBtn">▶ Repeat</button><button class="wide" id="deleteBtn">Delete</button></div>
+  <div class="note" id="teachNote"></div>
+  </div>
+
+  <div>
+  <h2>STATUS</h2>
+  <div class="mono" id="position"></div>
+  <div class="mono" id="joints"></div>
+  <div class="mono" id="gripper"></div>
+  <div id="score"></div>
+  <div id="hint"></div>
+  </div>
+
+  <div>
+  <h2>ARDUINO</h2>
+  <button class="wide" id="connect">Connect to Arduino (USB)</button>
+  <div class="note" id="connectNote"></div>
+  </div>
+</div>
+
+<div id="camera">
+  <div id="cameraBox"><video id="video" playsinline muted></video><canvas id="handOverlay"></canvas></div>
+  <div id="gesture">Opening camera…</div>
+  <table>
+    <tr><td>Open hand, fingers up / down</td><td>Up / Down</td></tr>
+    <tr><td>Open hand, fingers left / right</td><td>Left / Right</td></tr>
+    <tr><td>Show 2 fingers / 1 finger</td><td>Forward / Back</td></tr>
+    <tr><td>Make a fist / open hand in green zone</td><td>Grab / Release</td></tr>
+    <tr><td>Move the fist or point with open hand</td><td>Move object</td></tr>
+    <tr><td>Hold hand diagonally or lower it</td><td>Stop</td></tr>
+  </table>
+  <div class="row">
+    <button class="wide" id="closeCamera">Close camera</button>
+  </div>
+</div>
+</div>
+
+<script src="kinematics.js"></script>
+<script src="hand_control.js"></script>
+<script src="voice_command.js"></script>
+<script src="robot_model.js"></script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+// Dimensions and inverse kinematics live in kinematics.js (same values as the Arduino code)
+// Inverse kinematics: matrix based (DH + Jacobian), each frame starts from the previous solution
+const { H, L1, L2, G, HOME, ikMatrix } = window.Kinematics;
+const SPEED = 120;          // mm/s, top speed
+const ACCEL = 8;           // how softly the arm speeds up and slows down
+const GRIPPER_SPEED = 160;   // %/s
+const MAX_OPENING = 50;  // mm between the fingers when the gripper is fully open
+const rad = d => d * Math.PI / 180;
+
+// ---- Scene ----
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1b1e23);
+const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 1, 5000);
+camera.position.set(-450, 560, 0);   // right behind the arm: forward/back looks straight on screen, without drifting sideways
+// The scene is shifted down 50 px so the top panel does not cover the robot (also updates the aspect)
+const shiftScene = () => camera.setViewOffset(innerWidth, innerHeight, 70, -50, innerWidth, innerHeight);
+shiftScene();
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(100, 60, 0);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.update();
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x3a3e48, 0.35));
+const sun = new THREE.DirectionalLight(0xffffff, 1.8);
+sun.position.set(250, 650, 300);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.bias = -0.0004;
+sun.shadow.radius = 4;
+Object.assign(sun.shadow.camera, { left: -450, right: 450, top: 450, bottom: -450, near: 10, far: 1500 });
+scene.add(sun);
+
+const table = new THREE.Mesh(new RoundedBoxGeometry(900, 20, 700, 4, 6),
+  new THREE.MeshStandardMaterial({ color: 0x7d6249, roughness: .8 }));
+table.position.set(100, -10, 0);
+table.receiveShadow = true;
+scene.add(table);
+const grid = new THREE.GridHelper(700, 14, 0x000000, 0x000000);
+grid.material.transparent = true; grid.material.opacity = .1;
+grid.position.set(100, .3, 0);
+scene.add(grid);
+
+// Drop zone (to the robot's right)
+const ZONE = { x: 33, z: 187, s: 80 };
+const zone = new THREE.Mesh(new THREE.PlaneGeometry(ZONE.s, ZONE.s),
+  new THREE.MeshStandardMaterial({ color: 0x2a9d5c, transparent: true, opacity: .55 }));
+zone.rotation.x = -Math.PI / 2;
+zone.position.set(ZONE.x, .6, ZONE.z);
+zone.receiveShadow = true;
+scene.add(zone);
+
+// Direction arrows on the table: show where the keys move the arm, from any camera angle
+function makeLabel(text, color) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgba(15,17,21,.78)'; g.beginPath(); g.roundRect(4, 8, 248, 48, 12); g.fill();
+  g.fillStyle = color; g.font = '600 30px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(text, 128, 33);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false }));
+  sp.scale.set(64, 16, 1); sp.renderOrder = 10;
+  return sp;
+}
+for (const [dir, text, color] of [
+  [new THREE.Vector3(1, 0, 0), 'Forward (R)', '#ff7b6b'], [new THREE.Vector3(-1, 0, 0), 'Back (F)', '#ff7b6b'],
+  [new THREE.Vector3(0, 0, -1), 'Left (A)', '#6bc4ff'],  [new THREE.Vector3(0, 0, 1), 'Right (D)', '#6bc4ff'],
+]) {
+  const arrow = new THREE.ArrowHelper(dir, dir.clone().multiplyScalar(62).setY(1.5), 38, color, 12, 9);
+  scene.add(arrow);
+  const label = makeLabel(text, color);
+  label.position.copy(dir.clone().multiplyScalar(122).setY(10));
+  scene.add(label);
+}
+
+// ---- Fallback robot (shown if the Blender model cannot be loaded) ----
+const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .45, metalness: .1, ...o });
+function mesh(geo, mat, parent, pos) {
+  const m = new THREE.Mesh(geo, mat);
+  m.castShadow = m.receiveShadow = true;
+  if (pos) m.position.set(...pos);
+  parent.add(m);
+  return m;
+}
+function fallbackRobot() {
+  const orange = M(0xf28c28), dark = M(0x2c3138), gray = M(0xb5bcc4);
+  const root = new THREE.Group(); scene.add(root);
+  const pin = (p, r, len) => { mesh(new THREE.CylinderGeometry(r, r, len, 24), dark, p).rotation.x = Math.PI / 2; };
+  mesh(new THREE.CylinderGeometry(50, 55, 16, 40), dark, root, [0, 8, 0]);
+  const body = new THREE.Group(); root.add(body);
+  mesh(new THREE.CylinderGeometry(34, 38, H - 26, 32), orange, body, [0, 16 + (H - 26) / 2, 0]);
+  const shoulder = new THREE.Group(); shoulder.position.y = H; body.add(shoulder);
+  pin(shoulder, 8, 42);
+  mesh(new THREE.BoxGeometry(L1, 14, 20), orange, shoulder, [L1 / 2, 0, 0]);
+  const elbow = new THREE.Group(); elbow.position.x = L1; shoulder.add(elbow);
+  mesh(new THREE.BoxGeometry(L2, 12, 16), gray, elbow, [L2 / 2, 0, 0]);
+  const wrist = new THREE.Group(); wrist.position.x = L2; elbow.add(wrist);
+  mesh(new THREE.BoxGeometry(24, 18, 64), dark, wrist, [14, 0, 0]);
+  const fingerLeft = mesh(new THREE.BoxGeometry(52, 14, 4), orange, wrist, [G - 8, 0, 0]);
+  const fingerRight = mesh(new THREE.BoxGeometry(52, 14, 4), orange, wrist, [G - 8, 0, 0]);
+  // the finger meshes are centered; move their origin to the wrist so they behave like the Blender model
+  for (const p of [fingerLeft, fingerRight]) { const g = new THREE.Group(); wrist.add(g); p.position.set(G - 8, 0, 0); g.add(p); }
+  return { root, body, shoulder, elbow, wrist, fingerLeft: fingerLeft.parent, fingerRight: fingerRight.parent, unit: 1, name: 'fallback' };
+}
+
+// R: joint nodes of the robot in use. unit = length unit inside the nodes (1 for mm, 0.001 for meters)
+let R = fallbackRobot();
+let modelStatus = 'loading';
+
+if (window.ROBOT_GLB) {
+  const bin = Uint8Array.from(atob(window.ROBOT_GLB), c => c.charCodeAt(0));
+  new GLTFLoader().parse(bin.buffer, '', gltf => {
+    const root = gltf.scene;
+    root.scale.setScalar(1000);   // Blender meters -> scene mm
+    root.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
+    const find = name => root.getObjectByName(name);
+    const next = { root, body: find('Body'), shoulder: find('Shoulder'), elbow: find('Elbow'), wrist: find('Wrist'),
+                   fingerLeft: find('FingerLeft'), fingerRight: find('FingerRight'), unit: 0.001, name: 'blender' };
+    if (Object.values(next).some(v => v === undefined)) { modelStatus = 'model is missing nodes, using fallback'; return; }
+    if (held) { scene.attach(held); held.userData.falling = true; held = null; }
+    scene.add(root);
+    scene.remove(R.root);
+    R = next;
+    modelStatus = 'blender';
+  }, err => { modelStatus = 'model failed to load, using fallback'; console.error(err); });
+} else {
+  modelStatus = 'robot_model.js not found, using fallback';
+}
+
+// Target marker and the aim line down to the table
+const targetMarker = new THREE.Mesh(new THREE.SphereGeometry(4, 16, 12),
+  new THREE.MeshBasicMaterial({ color: 0xff4d4d, transparent: true, opacity: .45 }));
+scene.add(targetMarker);
+const aimGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+const aimLine = new THREE.Line(aimGeo, new THREE.LineBasicMaterial({ color: 0xff4d4d, transparent: true, opacity: .55 }));
+scene.add(aimLine);
+const aimDot = new THREE.Mesh(new THREE.CircleGeometry(5, 24), new THREE.MeshBasicMaterial({ color: 0xff4d4d }));
+aimDot.rotation.x = -Math.PI / 2;
+scene.add(aimDot);
+
+// ---- Small objects ----
+const SHAPES = [
+  { name: 'cube',      w: 22, h: 22, geo: () => new RoundedBoxGeometry(22, 22, 22, 4, 3) },
+  { name: 'cylinder', w: 20, h: 26, geo: () => new THREE.CylinderGeometry(10, 10, 26, 32) },
+  { name: 'ball',      w: 22, h: 22, geo: () => new THREE.SphereGeometry(11, 32, 20) },
+];
+const COLORS = [0xe74c3c, 0x3498db, 0x2ecc71, 0xf1c40f, 0x9b59b6, 0x1abc9c, 0xe84393];
+let objects = [];
+let held = null;
+
+function placeObjects() {
+  held = null;
+  objects.forEach(o => o.parent.remove(o));
+  objects = [];
+  let attempt = 0;
+  while (objects.length < 7 && attempt++ < 500) {
+    const yaw = rad(-45 + Math.random() * 125);
+    const r = 130 + Math.random() * 110;
+    const x = r * Math.cos(yaw), z = -r * Math.sin(yaw);
+    if (objects.some(o => Math.hypot(o.position.x - x, o.position.z - z) < 42)) continue;
+    const i = objects.length, s = SHAPES[i % SHAPES.length];
+    const m = mesh(s.geo(), M(COLORS[i % COLORS.length], { roughness: .35 }), scene, [x, s.h / 2, z]);
+    m.name = `${s.name}-${i}`;
+    m.rotation.y = Math.random() * Math.PI;
+    m.userData = { w: s.w, h: s.h, color: i % COLORS.length, shape: s.name, falling: false, vy: 0 };
+    objects.push(m);
+  }
+}
+placeObjects();
+
+// ---- State ----
+let target = { ...HOME };
+const velocity = { x: 0, y: 0, z: 0 };
+let gripper = 100, gripperTarget = 100;              // % open
+let solution = ikMatrix(HOME.x, HOME.y, HOME.z);      // joint angles for the target (latest matrix IK solution)
+const joints = { yaw: solution.yaw, a: solution.a, b: solution.b };  // angles shown on screen (smoothed)
+const active = new Set();
+
+// Live movement commands from Vision (camera); work together with the keyboard
+let visionCommands = new Set();
+const SLOW_Z = 50, SLOW = .45;   // by hand, speed factor when this close to the table (mm): makes lining up with an object easier
+const ASSIST_DISTANCE = 40;         // when a fist is made, the arm lines itself up with an object this close (mm)
+let assist = null;                 // object being lined up with; the gripper closes when done
+const pressed = a => active.has(a);
+
+function reset() { target = { ...HOME }; solution = ikMatrix(HOME.x, HOME.y, HOME.z); velocity.x = velocity.y = velocity.z = 0; gripperTarget = 100; assist = null; }
+
+const KEYS = {
+  KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right', KeyR: 'forward', KeyF: 'back',
+  ArrowUp: 'forward', ArrowDown: 'back', ArrowLeft: 'left', ArrowRight: 'right',
+  PageUp: 'up', PageDown: 'down',
+  KeyO: 'open', KeyK: 'close',
+};
+addEventListener('keydown', e => {
+  if (e.target.closest?.('input')) return;   // don't move the arm while a name is being typed
+  if (['KeyV', 'KeyN', 'Space'].includes(e.code)) stopPlayback();
+  if (KEYS[e.code]) { active.add(KEYS[e.code]); e.preventDefault(); }
+  else if (e.code === 'KeyV') reset();
+  else if (e.code === 'KeyN') { if (!recording) placeObjects(); }
+  else if (e.code === 'Space') { gripperTarget = gripperTarget > 50 ? 0 : 100; e.preventDefault(); }
+});
+addEventListener('keyup', e => { if (KEYS[e.code]) active.delete(KEYS[e.code]); });
+addEventListener('blur', () => active.clear());
+
+document.querySelectorAll('.pad button').forEach(b => {
+  const act = b.dataset.act;
+  b.addEventListener('pointerdown', e => { active.add(act); b.setPointerCapture(e.pointerId); });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, () => active.delete(act));
+});
+document.getElementById('reset').onclick = () => { stopPlayback(); reset(); };
+
+// ---- Arduino connection (Web Serial) ----
+let port = null, writer = null, lastMessage = '', lastSent = 0, lastForced = 0;
+const enc = new TextEncoder();
+const connectBtn = document.getElementById('connect'), connectNote = document.getElementById('connectNote');
+connectBtn.onclick = async () => {
+  if (!('serial' in navigator)) { connectNote.textContent = 'This browser does not support Web Serial. Use Chrome or Edge.'; return; }
+  if (port) {
+    try { writer.releaseLock(); await port.close(); } catch {}
+    port = writer = null;
+    connectBtn.textContent = "Connect to Arduino (USB)"; connectBtn.classList.remove('connected');
+    connectNote.textContent = 'Disconnected.';
+    return;
+  }
+  try {
+    port = await navigator.serial.requestPort();
+    await port.open({ baudRate: 9600 });
+    writer = port.writable.getWriter();
+    lastMessage = '';
+    connectBtn.textContent = 'Connected (click to disconnect)'; connectBtn.classList.add('connected');
+    connectNote.textContent = 'Sending position commands (P x,y,z,gripper).';
+  } catch (err) {
+    port = writer = null;
+    connectNote.textContent = 'Could not connect: ' + err.message;
+  }
+};
+function arduinoMessage() {
+  return `P${Math.round(target.x)},${Math.round(target.y)},${Math.round(target.z)},${Math.round(gripper)}\n`;
+}
+function sendToArduino(now) {
+  if (!writer || now - lastSent < 60) return;
+  lastSent = now;
+  const msg = arduinoMessage();
+  // The Arduino resets when the connection opens, so resend once every second
+  if (msg !== lastMessage || now - lastForced > 1000) {
+    writer.write(enc.encode(msg)).catch(() => {});
+    lastMessage = msg; lastForced = now;
+  }
+}
+
+const el = id => document.getElementById(id);
+// ---- Control with Vision (camera + MediaPipe hand detection) ----
+const VISION_CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const HAND_MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+const GESTURE_LABEL = { none: 'No hand in view: stop', stop: 'Stop', unclear: '…', up: '↑ Up', down: '↓ Down',
+  left: '← Left', right: '→ Right', forward: '✌ Forward', back: '☝ Back', fist: '✊ Grab' };
+const vision = { open: false, stream: null, detector: null, state: null, lastTime: -1, mp: null, drawer: null };
+const visionBtn = el('visionBtn'), visionNote = el('visionNote'), video = el('video');
+const overlay = el('handOverlay'), cg = overlay.getContext('2d');
+
+async function openVision() {
+  if (!navigator.mediaDevices?.getUserMedia) { visionNote.textContent = 'This browser cannot access the camera. Use Chrome or Edge.'; return; }
+  visionBtn.disabled = true;
+  el('camera').classList.add('open');
+  el('gesture').textContent = 'Opening camera…';
+  try {
+    vision.stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: 'user' }, audio: false });
+    video.srcObject = vision.stream;
+    await video.play();
+    if (!vision.detector) {
+      el('gesture').textContent = 'Loading hand detection model…';
+      vision.mp = await import(`${VISION_CDN}/vision_bundle.mjs`);
+      const { FilesetResolver, HandLandmarker, DrawingUtils } = vision.mp;
+      vision.drawer = new DrawingUtils(cg);
+      const files = await FilesetResolver.forVisionTasks(`${VISION_CDN}/wasm`);
+      const options = d => ({ baseOptions: { modelAssetPath: HAND_MODEL, delegate: d }, runningMode: 'VIDEO', numHands: 1,
+        minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5 });
+      try { vision.detector = await HandLandmarker.createFromOptions(files, options('GPU')); }
+      catch { vision.detector = await HandLandmarker.createFromOptions(files, options('CPU')); }
+    }
+    vision.state = window.HandControl.create();
+    vision.open = true;
+    visionBtn.textContent = 'Vision on (turn off)'; visionBtn.classList.add('open');
+    visionNote.textContent = 'Show your hand to the camera. 2 fingers forward, 1 finger back.';
+    requestAnimationFrame(visionLoop);
+  } catch (err) {
+    closeVision();
+    visionNote.textContent = err.name === 'NotAllowedError'
+      ? 'Camera permission was denied. Allow it from the camera icon in the address bar.'
+      : 'Could not start Vision: ' + err.message + ' (internet connection required)';
+  } finally { visionBtn.disabled = false; }
+}
+
+function closeVision() {
+  vision.open = false;
+  visionCommands = new Set(); assist = null;
+  vision.stream?.getTracks().forEach(t => t.stop());
+  vision.stream = null; video.srcObject = null;
+  el('camera').classList.remove('open');
+  visionBtn.textContent = 'Control with Vision'; visionBtn.classList.remove('open');
+  visionNote.textContent = 'Vision is off. Keyboard and on-screen buttons work.';
+}
+
+// The canvas has the same size and CSS mirroring as the video; points are drawn in raw image coordinates
+function drawHand(lm) {
+  overlay.width = video.videoWidth; overlay.height = video.videoHeight;
+  if (lm) vision.drawer.drawConnectors(lm, vision.mp.HandLandmarker.HAND_CONNECTIONS, { color: '#c9a6ff', lineWidth: 4 });
+}
+
+function visionLoop() {
+  if (!vision.open) return;
+  const now = performance.now();
+  if (video.readyState >= 2 && video.currentTime !== vision.lastTime) {
+    vision.lastTime = video.currentTime;
+    const result = vision.detector.detectForVideo(video, now);
+    const lm = result.landmarks?.[0] || null;
+    processHand(lm, video.videoWidth, video.videoHeight);
+    drawHand(lm);
+  }
+  requestAnimationFrame(visionLoop);
+}
+
+// Object closest to the gripper (excluding those in the green zone); null if none is close enough
+function nearestObject() {
+  const distance = o => Math.hypot(o.position.x - target.x, -o.position.z - target.y);
+  return objects.filter(o => !o.userData.falling && distance(o) <= ASSIST_DISTANCE && Math.abs(o.position.y - target.z) <= ASSIST_DISTANCE
+    && !(Math.abs(o.position.x - ZONE.x) < ZONE.s / 2 && Math.abs(o.position.z - ZONE.z) < ZONE.s / 2))
+    .sort((a, b) => distance(a) - distance(b))[0] ?? null;
+}
+// Moves the arm over the object; closes the gripper on arrival (or if it cannot be reached)
+function assistStep(dt) {
+  const p = assist.position, diff = { x: p.x - target.x, y: -p.z - target.y, z: p.y - target.z };
+  const remaining = Math.hypot(diff.x, diff.y, diff.z), f = Math.min(1, SPEED * dt / (remaining || 1));
+  velocity.x = velocity.y = velocity.z = 0;
+  const c = { x: target.x + diff.x * f, y: target.y + diff.y * f, z: target.z + diff.z * f };
+  const next = ikMatrix(c.x, c.y, c.z, solution);
+  if (next) { target = c; solution = next; }
+  const settled = remaining < .5 && ['yaw', 'a', 'b'].every(n => Math.abs(solution[n] - joints[n]) < .5);
+  if (!next || settled) { assist = null; gripperTarget = 0; }
+}
+
+// Turns the hand points of one camera frame into robot commands (the tests use this too)
+function processHand(lm, width, height) {
+  vision.state ??= window.HandControl.create();
+  const r = vision.state.frame(lm, width, height);
+  visionCommands = r.commands;
+  if (r.gripper === 'close') {
+    assist = held || playback ? null : nearestObject();
+    gripperTarget = assist ? 100 : 0;
+  }
+  if (r.gripper === 'open') assist = null;
+  // Objects must not drop on the way: an open hand releases the held object only above the green zone, elsewhere it steers the arm
+  const overZone = Math.abs(target.x - ZONE.x) < ZONE.s / 2 && Math.abs(-target.y - ZONE.z) < ZONE.s / 2;
+  if (r.gripper === 'open' && (!held || overZone)) gripperTarget = 100;
+  const suffix = assist ? ', lining up' : r.gesture === 'fist' ? (r.commands.size ? ', move: ' + [...r.commands].map(k => GESTURE_LABEL[k]).join(' ') : '')
+    : held && gripperTarget < 50 ? (overZone ? ', make a fist and open it to release' : ', holding object') : '';
+  el('gesture').textContent = (GESTURE_LABEL[r.gesture] || r.gesture) + suffix;
+  return { gesture: r.gesture, commands: [...r.commands] };
+}
+
+visionBtn.onclick = () => (vision.open ? closeVision() : openVision());
+el('closeCamera').onclick = closeVision;
+
+// ---- Teach by showing: record a motion, then repeat it exactly ----
+const RECORD_INTERVAL = 50, RECORD_MAX = 180000, LEAD_IN = 1500;   // ms
+const recordBtn = el('recordBtn'), playBtn = el('playBtn'), deleteBtn = el('deleteBtn'), recordingSelect = el('recordingSelect'), teachNote = el('teachNote');
+let recordings = [];   // [{ name, frames: [[t, x, y, z, gripper target]], objects: [[x, y, z, rotation]] }]
+try { const k = JSON.parse(localStorage.getItem('robotHareketleri')); if (Array.isArray(k))
+  // recordings saved before the code was translated use the old Turkish field names
+  recordings = k.map(r => (r.ad ? { name: r.ad, frames: r.kareler, objects: r.cisimler } : r)); } catch {}
+let recording = null;    // recording in progress
+let playback = null;    // playback in progress: { t, i, frames, name }
+
+function saveRecordings() {
+  try { localStorage.setItem('robotHareketleri', JSON.stringify(recordings)); return true; } catch { return false; }
+}
+function teachUi(note, selected = recordingSelect.selectedIndex) {
+  recordingSelect.replaceChildren(...(recordings.length ? recordings.map(k => new Option(`${k.name} (${(k.frames.at(-1)[0] / 1000).toFixed(0)} s)`)) : [new Option('No recordings')]));
+  recordingSelect.selectedIndex = Math.max(0, Math.min(selected, recordings.length - 1));
+  recordBtn.textContent = recording ? '■ Finish' : '● Record';
+  recordBtn.classList.toggle('recording', !!recording);
+  playBtn.textContent = playback ? '■ Stop' : '▶ Repeat';
+  recordBtn.disabled = !!playback;
+  playBtn.disabled = !!recording || !recordings.length;
+  deleteBtn.disabled = recordingSelect.disabled = !!recording || !!playback || !recordings.length;
+  teachNote.textContent = note;
+}
+
+function startRecording() {
+  if (held || objects.some(o => o.userData.falling)) { teachUi('Release the object you are holding first.'); return; }
+  reset();   // every recording and every playback starts from the home position
+  recording = { t: 0, frames: [], objects: objects.map(o => [o.position.x, o.position.y, o.position.z, o.rotation.y]) };
+  teachUi('Recording: do the task by hand or with the keys.');
+}
+function finishRecording() {
+  const { frames, objects } = recording;
+  recording = null;
+  const changed = frames.map((k, i) => i > 0 && k.some((d, n) => n && d !== frames[i - 1][n]));
+  const first = changed.indexOf(true) - 1, last = changed.lastIndexOf(true);
+  if (last < 0) { teachUi('Nothing moved, so nothing was saved.'); return; }
+  // Pauses at the start and end are trimmed; 1 s is kept at the end so the object can be released
+  const t0 = frames[first][0];
+  const chosen = frames.slice(first, last + 1).map(([t, ...d]) => [t - t0, ...d]);
+  const z = chosen.at(-1);
+  chosen.push([z[0] + 1000, ...z.slice(1)]);
+  const name = el('recordingName').value.trim() || `Motion ${recordings.length + 1}`;
+  recordings.push({ name, frames: chosen, objects });
+  el('recordingName').value = '';
+  teachUi(saveRecordings() ? `Learned "${name}".` : `Learned "${name}" but could not store it; it will be lost when the page closes.`, recordings.length - 1);
+}
+function startPlayback() {
+  const k = recordings[recordingSelect.selectedIndex];
+  held = null;
+  objects.forEach((o, i) => {   // objects return to where they were when the recording started
+    scene.attach(o);
+    const [x, y, z, rot] = k.objects[i];
+    o.position.set(x, y, z); o.rotation.set(0, rot, 0);
+    o.userData.falling = false; o.userData.vy = 0;
+  });
+  reset();
+  playback = { t: -LEAD_IN, i: 0, frames: k.frames, name: k.name };
+  teachUi(`Repeating "${k.name}". Any direction key stops it.`);
+}
+function stopPlayback(note = 'Playback stopped.') {
+  if (!playback) return;
+  playback = null;
+  gripperTarget = gripper;   // the gripper stays as it is, a held object does not drop
+  teachUi(note);
+}
+// Current playback position: linear interpolation between two recorded frames
+function playbackStep(dt) {
+  const K = playback.frames;
+  playback.t += dt * 1000;
+  while (playback.i < K.length - 2 && K[playback.i + 1][0] <= playback.t) playback.i++;
+  const a = K[playback.i], b = K[playback.i + 1];
+  const f = Math.max(0, Math.min(1, (playback.t - a[0]) / (b[0] - a[0])));
+  const c = { x: a[1] + (b[1] - a[1]) * f, y: a[2] + (b[2] - a[2]) * f, z: a[3] + (b[3] - a[3]) * f };
+  const next = ikMatrix(c.x, c.y, c.z, solution);
+  if (next) { target = c; solution = next; }
+  gripperTarget = a[4];
+  velocity.x = velocity.y = velocity.z = 0;
+  if (playback.t >= K.at(-1)[0]) stopPlayback(`Finished "${playback.name}".`);
+}
+function recordingStep(dt) {
+  recording.t += dt * 1000;
+  const last = recording.frames.at(-1);
+  if (last && recording.t - last[0] < RECORD_INTERVAL) return;
+  recording.frames.push([Math.round(recording.t), ...[target.x, target.y, target.z].map(d => +d.toFixed(1)), Math.round(gripperTarget)]);
+  if (recording.t >= RECORD_MAX) finishRecording();
+}
+recordBtn.onclick = () => { recordBtn.blur(); recording ? finishRecording() : startRecording(); };
+playBtn.onclick = () => { playBtn.blur(); playback ? stopPlayback() : startPlayback(); };
+deleteBtn.onclick = () => {
+  deleteBtn.blur();
+  const i = recordingSelect.selectedIndex;
+  if (!confirm(`Delete "${recordings[i].name}"?`)) return;
+  recordings.splice(i, 1); saveRecordings(); teachUi('Deleted.');
+};
+recordingSelect.onchange = () => recordingSelect.blur();
+teachUi('Press Record and do the task once; the arm then repeats it on its own.');
+
+// ---- Voice command: parse the phrase, plan the motion, run it with the playback mechanism ----
+const CARRY_Z = 100, PLAN_SPEED = 100;   // mm, mm/s
+const voiceBtn = el('voiceBtn'), voiceNote = el('voiceNote');
+const objectName = o => `${window.VoiceCommand.COLORS[o.userData.color]} ${o.userData.shape}`;
+
+// Route: starts at the target; horizontally it follows an arc around the base (a straight line could hit the body)
+function buildRoute() {
+  const frames = [[0, target.x, target.y, target.z, Math.round(gripperTarget)]];
+  const last = () => frames.at(-1);
+  let valid = true;
+  const add = (x, y, z) => {
+    const [t, a, b, c, k] = last(), route = Math.hypot(x - a, y - b, z - c);
+    if (route < .01) return;
+    if (!window.Kinematics.ik(x, y, z)) { valid = false; return; }
+    frames.push([t + route / PLAN_SPEED * 1000, x, y, z, k]);
+  };
+  return {
+    vertical: z => add(last()[1], last()[2], z),
+    horizontal: (x, y) => {
+      const [, a, b, z] = last(), r0 = Math.hypot(a, b), r1 = Math.hypot(x, y), y0 = Math.atan2(b, a), y1 = Math.atan2(y, x);
+      const n = Math.max(1, Math.ceil(Math.hypot(r1 - r0, (y1 - y0) * Math.max(r0, r1)) / 8));
+      for (let i = 1; i <= n; i++) { const r = r0 + (r1 - r0) * i / n, w = y0 + (y1 - y0) * i / n; add(r * Math.cos(w), r * Math.sin(w), z); }
+    },
+    gripper: (k, ms = 900) => { const [t, x, y, z] = last(); frames.push([t + 250, x, y, z, k], [t + 250 + ms, x, y, z, k]); },
+    // If the arm is too far in or stretched out, it moves to a reachable distance before rising to carry height
+    startInReach() {
+      const [, x, y] = last(), r = Math.hypot(x, y), k = Math.max(130, Math.min(240, r)) / r;
+      if (!window.Kinematics.ik(x, y, CARRY_Z)) this.horizontal(x * k, y * k);
+    },
+    mark: () => frames.length,
+    rollback: n => { frames.length = n; valid = true; },
+    valid: () => valid,
+    frames: () => frames,
+  };
+}
+function playPlan(frames, name) {
+  playback = { t: 0, i: 0, frames, name };
+  teachUi(`Doing "${name}". Any direction key stops it.`);
+}
+const isInZone = (x, z) => Math.abs(x - ZONE.x) < ZONE.s / 2 && Math.abs(z - ZONE.z) < ZONE.s / 2;
+
+// Puts the given objects one by one into free spots of the green zone; place=false only lifts them.
+// Objects that cannot be reached are skipped, the rest are still moved. Returns: { frames, skipped }
+const SPOTS = [0, 26, -26].flatMap(dx => [0, 26, -26].map(dy => [ZONE.x + dx, -ZONE.z + dy]));
+const distance = ([a, b], [x, y]) => Math.hypot(a - x, b - y);
+function planMove(list, place) {
+  const route = buildRoute(), skipped = [], done = new Set();
+  const onTable = new Map(objects.filter(o => o !== held).map(o => [o, [o.position.x, -o.position.z]]));
+  const freeSpot = o => SPOTS.find(y => [...onTable].every(([p, k]) => p === o || distance(k, y) > 22));
+  const crooked = k => SPOTS.every(y => distance(k, y) > 4) && SPOTS.some(y => distance(k, y) <= 22);
+
+  // Picks up an object and puts it in its spot; restores the plan if no route is found
+  const move = (o, spot) => {
+    for (const margin of o === held ? [0] : [0, 4, 8]) {   // a distant object is gripped slightly higher
+      const n = route.mark();
+      route.vertical(CARRY_Z);
+      if (o !== held) {
+        route.gripper(100, 100);
+        route.horizontal(...onTable.get(o));
+        route.vertical(o.position.y + margin);
+        route.gripper(0);
+        route.vertical(CARRY_Z);
+      }
+      if (spot) {
+        route.horizontal(...spot);
+        route.vertical(o.userData.h / 2 + 2 + margin);
+        route.gripper(100, 600);
+        route.vertical(CARRY_Z);
+      }
+      if (route.valid()) { if (spot) onTable.set(o, spot); else onTable.delete(o); done.add(o); return true; }
+      route.rollback(n);
+    }
+    return false;
+  };
+
+  route.startInReach();
+  const topFirst = (a, b) => (b === held) - (a === held) || b.position.y - a.position.y;   // if stacked, the top one goes first
+  for (const o of [...list].sort(topFirst)) {
+    if (done.has(o)) continue;
+    if (!place) { if (!move(o, null)) skipped.push(o); continue; }
+    // If there is no room, objects lying crooked in the zone are moved to proper spots
+    while (!freeSpot(o)) {
+      const e = [...onTable.keys()].filter(p => p !== o && !done.has(p) && crooked(onTable.get(p)) && freeSpot(p)).sort(topFirst)[0];
+      if (!e || !move(e, freeSpot(e))) break;
+    }
+    const spot = freeSpot(o);
+    if (!spot || !move(o, spot)) skipped.push(o);
+  }
+  return { frames: route.frames(), skipped };
+}
+
+// Runs the command and returns the reply to show the user
+function applyCommand(phrase) {
+  const k = window.VoiceCommand.parse(phrase, recordings.map(a => a.name));
+  if (!k) return null;
+  stopPlayback(); assist = null;   // a new command replaces the previous one
+  if (k.type === 'stop') { active.clear(); return 'Stopped.'; }
+  if (k.type === 'reset') { reset(); return 'Returning to the home position.'; }
+  if (k.type === 'open') { gripperTarget = 100; return 'Gripper opened.'; }
+  if (k.type === 'close') { gripperTarget = 0; return 'Gripper closed.'; }
+  if (k.type === 'play') {
+    if (recording) return 'Finish the recording first.';
+    recordingSelect.selectedIndex = k.i; startPlayback();
+    return `Doing the "${recordings[k.i].name}" motion.`;
+  }
+  if (k.type === 'dir') {
+    const [ax, i] = { up: ['z', 1], down: ['z', -1], left: ['y', 1], right: ['y', -1], forward: ['x', 1], back: ['x', -1] }[k.dir];
+    const c = { ...target }, frames = [[0, c.x, c.y, c.z, Math.round(gripperTarget)]];
+    let route = 0;
+    for (; route < k.mm; ) {   // in 5 mm steps up to the limit
+      const a = Math.min(5, k.mm - route); c[ax] += i * a;
+      if (!window.Kinematics.ik(c.x, c.y, c.z)) break;
+      route += a; frames.push([route / PLAN_SPEED * 1000, c.x, c.y, c.z, frames[0][4]]);
+    }
+    if (!route) return 'I can\'t go any further that way.';
+    playPlan(frames, 'move');
+    return route < k.mm ? `Moving ${route.toFixed(0)} mm, up to the limit.` : `Moving ${route.toFixed(0)} mm.`;
+  }
+  if (objects.some(o => o.userData.falling)) return 'An object is falling, try again in a second.';
+  const matches = o => (k.color == null || o.userData.color === k.color) && (k.shape == null || o.userData.shape === k.shape);
+  if (k.type === 'all') {
+    if (held && !matches(held)) return `I'm holding the ${objectName(held)}, say "release" first.`;
+    const list = objects.filter(o => matches(o) && (o === held || !isInZone(o.position.x, o.position.z)));
+    if (!list.length) return objects.some(matches) ? 'They are all in the green zone already.' : 'I can\'t see an object like that.';
+    const { frames, skipped } = planMove(list, true), n = list.length - skipped.length;
+    const remaining = skipped.length ? ` Could not pick up: ${skipped.map(objectName).join(', ')}.` : '';
+    if (!n) return 'I can\'t move any of them.' + remaining;
+    playPlan(frames, 'move all');
+    return `Moving ${n} ${n === 1 ? 'object' : 'objects'} to the green zone.` + remaining;
+  }
+  // pick / move
+  if (held && !matches(held)) return `I'm holding the ${objectName(held)}, say "release" first.`;
+  if (!held && k.color == null && !k.shape) return 'I\'m not holding anything. Which object?';
+  const candidates = held ? [held] : objects.filter(matches).filter(o => k.type === 'pick' || !isInZone(o.position.x, o.position.z));
+  if (!candidates.length) return objects.some(matches) ? 'That object is already in the green zone.' : 'I can\'t see an object like that.';
+  if (candidates.length > 1) return `Which one: ${candidates.map(objectName).join(', ')}?`;
+  const o = candidates[0];
+  if (k.type === 'pick' && o === held) return `I'm already holding the ${objectName(o)}.`;
+  const { frames, skipped } = planMove([o], k.type === 'move');
+  if (skipped.length) return `I couldn't find a route for the ${objectName(o)}.`;
+  playPlan(frames, objectName(o));
+  return k.type === 'pick' ? `Picking up the ${objectName(o)}.` : `Moving the ${objectName(o)} to the green zone.`;
+}
+
+// Push to talk: listens while the key is held, runs the phrase on release
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recognizer = null;   // the recognizer while listening or waiting for the result
+function startListening() {
+  if (recognizer) return;
+  if (!Recognition) { voiceNote.textContent = 'This browser has no speech recognition. Use Chrome.'; return; }
+  const t = recognizer = new Recognition(), names = () => recordings.map(a => a.name);
+  Object.assign(t, { lang: 'en-US', continuous: true, interimResults: true, maxAlternatives: 5 });
+  let chunks = [], error = null, stopped = false;
+  t.onaudiostart = () => { voiceNote.textContent = 'Speak now, release when done.'; };
+  t.onresult = e => {
+    if (stopped) return;
+    chunks = [...e.results].map(r => [...r].map(a => a.transcript.trim()));
+    const first = chunks.map(p => p[0]).join(' ');
+    voiceNote.textContent = `Hearing: "${first}"`;
+    // "stop" does not wait for the key to be released
+    if (playback && window.VoiceCommand.parse(first, names())?.type === 'stop') { stopped = true; voiceNote.textContent = `"${first}" → ${applyCommand(first)}`; }
+  };
+  t.onerror = e => { error = e.error; };
+  t.onend = () => {
+    recognizer = null;
+    voiceBtn.textContent = VOICE_LABEL; voiceBtn.classList.remove('listening');
+    if (stopped) return;
+    if (error && error !== 'no-speech' && error !== 'aborted') {
+      voiceNote.textContent = { 'not-allowed': 'Microphone permission was denied.', network: 'Speech recognition needs an internet connection.', 'audio-capture': 'No microphone found.' }[error] ?? 'Speech recognition error: ' + error;
+      return;
+    }
+    if (!chunks.length) { voiceNote.textContent = 'I didn\'t hear anything. Hold and speak.'; return; }
+    // A phrase may arrive in several chunks; the n-th guesses are joined and tried in order
+    const guesses = Array.from({ length: Math.max(...chunks.map(p => p.length)) }, (_, n) => chunks.map(p => p[n] ?? p[0]).join(' '));
+    const phrase = window.VoiceCommand.pick(guesses, names());
+    voiceNote.textContent = phrase ? `"${phrase}" → ${applyCommand(phrase)}` : `"${guesses[0]}" → I didn't understand. Example: "pick up the red cube"`;
+  };
+  t.start();
+  voiceBtn.textContent = '■ Listening'; voiceBtn.classList.add('listening');
+  voiceNote.textContent = 'Opening microphone…';
+}
+function stopListening() {
+  const t = recognizer;
+  if (t) setTimeout(() => { if (recognizer === t) t.stop(); }, 300);   // don't cut off the last syllable
+}
+const VOICE_LABEL = voiceBtn.textContent;
+voiceBtn.onpointerdown = e => { e.preventDefault(); voiceBtn.setPointerCapture(e.pointerId); startListening(); };
+voiceBtn.onpointerup = voiceBtn.onpointercancel = stopListening;
+addEventListener('keydown', e => { if (e.code === 'KeyT' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.target.closest?.('input')) startListening(); });
+addEventListener('keyup', e => { if (e.code === 'KeyT') stopListening(); });
+addEventListener('blur', stopListening);
+
+// ---- Loop ----
+const v = new THREE.Vector3();
+const clock = new THREE.Clock();
+let hudT = 0, inZone = 0, simTime = 0;   // simTime: the simulation's own clock (ms)
+
+function update(dt, now) {
+  simTime += dt * 1000;
+  // 1) Target position: speed rises and falls smoothly with the keys (accelerated motion).
+  //    Each axis is tried separately; at a limit that axis stops while the others keep moving.
+  const dir = {
+    x: pressed('forward') - pressed('back'),
+    y: pressed('left') - pressed('right'),
+    z: pressed('up') - pressed('down'),
+  };
+  // Vision directions follow the screen: "forward" stays forward on screen even if the view is rotated with the mouse
+  const e = a => visionCommands.has(a), i = e('forward') - e('back'), s = e('left') - e('right');
+  const bx = controls.target.x - camera.position.x, by = camera.position.z - controls.target.z, bl = Math.hypot(bx, by) || 1;
+  const slow = !held && target.z < SLOW_Z ? SLOW : 1;
+  dir.x += (i * bx - s * by) / bl * slow;
+  dir.y += (i * by + s * bx) / bl * slow;
+  dir.z += e('up') - e('down') * slow;
+  for (const ax in dir) dir[ax] = Math.max(-1, Math.min(1, dir[ax]));   // don't double the speed when keyboard and hand are used together
+  const ki = Math.min(1, dt * ACCEL);
+  if (playback && active.size) stopPlayback();   // playback ends at once if the user steps in
+  if (assist && (active.size || playback || !objects.includes(assist))) assist = null;   // the keyboard always has priority
+  if (playback) playbackStep(dt);
+  else if (assist) assistStep(dt);
+  else for (const ax of ['x', 'y', 'z']) {
+    velocity[ax] += (dir[ax] * SPEED - velocity[ax]) * ki;
+    if (Math.abs(velocity[ax]) < 0.5 && !dir[ax]) { velocity[ax] = 0; continue; }
+    const c = { ...target };
+    c[ax] += velocity[ax] * dt;
+    const next = ikMatrix(c.x, c.y, c.z, solution);   // warm start: converges in ~2 iterations
+    if (next) { target = c; solution = next; } else velocity[ax] = 0;
+  }
+
+  // 2) Move the joints smoothly toward the target
+  const J = solution;
+  const k = Math.min(1, dt * 10);
+  for (const n of ['yaw', 'a', 'b']) joints[n] += (J[n] - joints[n]) * k;
+  R.body.rotation.set(0, rad(joints.yaw), 0);
+  R.shoulder.rotation.set(0, 0, rad(joints.a));
+  R.elbow.rotation.set(0, 0, -rad(joints.b));
+  R.wrist.rotation.set(0, 0, -rad(joints.a - joints.b));
+
+  // 3) Gripper
+  if (active.has('open')) gripperTarget = Math.min(100, gripperTarget + GRIPPER_SPEED * dt);
+  if (active.has('close')) gripperTarget = Math.max(0, gripperTarget - GRIPPER_SPEED * dt);
+  if (recording) recordingStep(dt);
+  const previousOpening = gripper / 100 * MAX_OPENING;
+  const step = GRIPPER_SPEED * dt;
+  gripper += Math.max(-step, Math.min(step, gripperTarget - gripper));
+  if (held) gripper = Math.max(gripper, held.userData.w / MAX_OPENING * 100);
+  const opening = gripper / 100 * MAX_OPENING;
+  R.fingerLeft.position.set(0, 0, -(opening / 2 + 2) * R.unit);
+  R.fingerRight.position.set(0, 0, (opening / 2 + 2) * R.unit);
+
+  // 4) Grab / release
+  if (!held && opening < previousOpening) {
+    R.wrist.updateWorldMatrix(true, false);
+    for (const o of objects) {
+      if (o.userData.falling) continue;
+      const p = R.wrist.worldToLocal(o.getWorldPosition(v)).divideScalar(R.unit);  // in the wrist frame, mm
+      if (Math.abs(p.x - G) < 14 && Math.abs(p.y) < 12 && Math.abs(p.z) < 12 && opening <= o.userData.w + .5) {
+        held = o;
+        R.wrist.attach(o);
+        o.position.z = 0;
+        break;
+      }
+    }
+  } else if (held && opening > held.userData.w + 3) {
+    scene.attach(held);
+    held.userData.falling = true;
+    held.userData.vy = 0;
+    held = null;
+  }
+
+  // 5) Released objects fall and land on the table or on another object
+  for (const o of objects) {
+    const u = o.userData;
+    if (!u.falling) continue;
+    u.vy -= 9810 * dt;
+    const previousBottom = o.position.y - u.h / 2;   // a fast-falling object must not pass through the one below
+    o.position.y += u.vy * dt;
+    let floor = 0;
+    for (const p of objects) {
+      if (p === o || p === held || p.userData.falling) continue;
+      const topY = p.position.y + p.userData.h / 2;
+      if (Math.hypot(p.position.x - o.position.x, p.position.z - o.position.z) < (u.w + p.userData.w) / 2 * .85
+          && topY <= previousBottom + 2) floor = Math.max(floor, topY);
+    }
+    if (o.position.y - u.h / 2 <= floor) {
+      o.position.y = floor + u.h / 2;
+      u.falling = false; u.vy = 0;
+      o.rotation.x = o.rotation.z = 0;
+    }
+  }
+
+  // 6) Markers
+  targetMarker.position.set(target.x, target.z, -target.y);
+  R.wrist.updateWorldMatrix(true, false);
+  const tip = R.wrist.localToWorld(v.set(G * R.unit, 0, 0));
+  const overZone = Math.abs(tip.x - ZONE.x) < ZONE.s / 2 && Math.abs(tip.z - ZONE.z) < ZONE.s / 2;
+  zone.material.opacity = overZone ? .9 : .55;
+  zone.material.color.setHex(overZone ? 0x3ddc84 : 0x2a9d5c);
+  const pos = aimGeo.attributes.position;
+  pos.setXYZ(0, tip.x, tip.y, tip.z); pos.setXYZ(1, tip.x, .8, tip.z); pos.needsUpdate = true;
+  aimDot.position.set(tip.x, .8, tip.z);
+
+  sendToArduino(now);
+
+  // 7) Info panel
+  inZone = objects.filter(o => o !== held && !o.userData.falling &&
+    Math.abs(o.position.x - ZONE.x) < ZONE.s / 2 && Math.abs(o.position.z - ZONE.z) < ZONE.s / 2).length;
+  if (now - hudT > 100) {
+    hudT = now;
+    const s = window.Kinematics.servos(J, gripper);
+    el('position').textContent = `X ${target.x.toFixed(0)}  Y ${target.y.toFixed(0)}  Z ${target.z.toFixed(0)} mm`;
+    el('joints').textContent = `Servo: base ${s[0].toFixed(0)}°  shoulder ${s[1].toFixed(0)}°  elbow ${s[2].toFixed(0)}°`;
+    el('gripper').textContent = `Gripper ${gripper.toFixed(0)}% open${held ? ', holding object' : ''}`;
+    el('score').textContent = inZone === objects.length
+      ? `All objects are in the green zone! (${inZone}/${objects.length})`
+      : `In the green drop zone: ${inZone} / ${objects.length}`;
+    el('score').classList.toggle('complete', inZone === objects.length);
+    // directions to the green zone while holding an object (in robot axes)
+    const hint = el('hint');
+    if (held) {
+      const dx = ZONE.x - target.x, dy = -ZONE.z - target.y, margin = ZONE.s / 2 - 8;
+      const steps = [];
+      if (Math.abs(dx) > margin) steps.push(`${dx > 0 ? 'R: forward' : 'F: back'} ${Math.abs(dx).toFixed(0)} mm`);
+      if (Math.abs(dy) > margin) steps.push(`${dy > 0 ? 'A: left' : 'D: right'} ${Math.abs(dy).toFixed(0)} mm`);
+      hint.textContent = steps.length ? 'To the green zone: ' + steps.join(', ') : 'You are above the zone: lower with S, release with O / Space';
+      hint.classList.toggle('over', !steps.length);
+    } else { hint.textContent = ''; hint.classList.remove('over'); }
+  }
+}
+
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  update(dt, performance.now());
+  controls.update();
+  renderer.render(scene, camera);
+});
+
+addEventListener('resize', () => {
+  shiftScene();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// State access for the automated tests (does not affect normal use)
+window.sim = {
+  state: () => ({
+    model: modelStatus, ikIter: solution.iter, solution: { ...solution }, target: { ...target }, velocity: { ...velocity }, joints: { ...joints }, gripper,
+    held: held ? held.name : null, inZone, total: objects.length,
+    arduinoMessage: arduinoMessage(), time: simTime, isRecording: !!recording, playing: !!playback,
+    gripperCenter: (() => { R.wrist.updateWorldMatrix(true, false); const u = R.wrist.localToWorld(new THREE.Vector3(G * R.unit, 0, 0)); return { x: u.x, y: -u.z, z: u.y }; })(),
+    objects: objects.map(o => { const p = o.getWorldPosition(new THREE.Vector3());
+      return { name: o.name, x: p.x, y: -p.z, z: p.y, w: o.userData.w, h: o.userData.h, falling: o.userData.falling }; }),
+  }),
+  ZONE: { x: ZONE.x, y: -ZONE.z, s: ZONE.s },
+  processHand, command: applyCommand,
+  resetVision: () => { vision.state = null; visionCommands = new Set(); },
+};
+</script>
+</body>
+</html>

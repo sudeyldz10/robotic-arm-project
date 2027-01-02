@@ -1,28 +1,30 @@
-# 4 DOF Robot Kol Simülasyonu
+# 4 DOF Robot Arm Simulation
 
-**▶ Tarayıcıda dene: https://sudeyldz10.github.io/robotic-arm-project/** (bilgisayarda Chrome önerilir)
+**▶ Try it in your browser: https://sudeyldz10.github.io/robotic-arm-project/** (Chrome on a computer recommended)
 
-`simulasyon/simulasyon.html` dosyasını Chrome'da açın: Blender'da modellenmiş 4 eksenli (taban, omuz, dirsek, kıskaç) robot kolun 3D simülasyonu. Kıskaç ucu klavyeyle kartezyen eksenlerde sürülür (W/S yukarı-aşağı, A/D sol-sağ, R/F ileri-geri, O/K kıskaç, V sıfırla); masadaki küçük cisimler alınıp yeşil alana taşınır. Üst paneldeki **Vision ile Yönet** düğmesiyle kol, bilgisayar kamerasından algılanan el hareketleriyle de yönetilir (açık elin yönü: yukarı/aşağı/sola/sağa, 2 parmak: ileri, 1 parmak: geri, yumruk: tut, yeşil alanın üstünde eli aç: bırak). Simülasyon USB (Web Serial) ile Arduino'ya bağlanıp hareketleri `simulasyon/robot_kol/robot_kol.ino` yüklü gerçek kola gönderir. Ayrıntılar: [simulasyon/README.md](simulasyon/README.md).
+Open `simulation/simulation.html` in Chrome: a 3D simulation of a 4-axis robot arm (base, shoulder, elbow, gripper) modeled in Blender. The gripper tip is driven along Cartesian axes with the keyboard (W/S up-down, A/D left-right, R/F forward-back, O/K gripper, V reset); small objects on the table are picked up and moved to the green zone. With the **Control with Vision** button in the top panel, the arm is also controlled by hand gestures seen by the computer's camera (direction of the open hand: up/down/left/right, 2 fingers: forward, 1 finger: back, fist: grab, open the hand above the green zone: release). The simulation connects to an Arduino over USB (Web Serial) and sends its movements to a real arm running `simulation/robot_arm/robot_arm.ino`. Details: [simulation/README.md](simulation/README.md).
 
-![Simülasyon](simulasyon/testler/ekran_goruntusu.png)
+![Simulation](simulation/tests/screenshot.png)
 
-**El hareketleriyle yönetme** (canlı kamerayla gerçek kullanım, 5 kat hızlı; [tam hızda video](gorseller/el_kontrol.mp4)):
+> The recordings below were made before the interface was translated, so their on-screen text is in Turkish.
 
-![Kol el hareketleriyle cisimleri yeşil alana taşıyor](gorseller/el_kontrol.gif)
+**Control with hand gestures** (real use with a live camera, 5x speed; [full-speed video](images/hand_control.mp4)):
 
-Adım adım:
+![The arm moves objects to the green zone with hand gestures](images/hand_control.gif)
 
-![Yaklaş, tut, taşı, bırak: sarı küp elle yeşil alana konuyor](gorseller/el_adimlar.png)
+Step by step (approach, grab, carry, release):
 
-**Göster, öğrensin:** Kola bir işi bir kez gösterirsiniz, kol kaydedip kendi başına tekrarlar ([ayrıntılar](simulasyon/README.md#göster-öğrensin)).
+![Approach, grab, carry, release: the yellow cube is placed in the green zone by hand](images/hand_steps.png)
 
-**Sesli komut:** T tuşunu basılı tutup "Kırmızı küpü yeşil alana koy" deyince kol cismi bulup taşır ([ayrıntılar](simulasyon/README.md#sesli-komut)). Aşağıda "tüm cisimleri yeşil alana koy" denmiş hali (5 kat hızlı; [tam hızda video](gorseller/ses_komut.mp4)):
+**Teach by showing:** Show the arm a task once; it records it and repeats it on its own ([details](simulation/README.md#teach-by-showing)).
 
-![Sesli komutla bütün cisimler taşınıyor](gorseller/ses_komut.gif)
+**Voice command:** Hold the T key and say "Put the red cube in the green zone"; the arm finds the object and moves it ([details](simulation/README.md#voice-command)). Below, the arm is told to put all objects in the green zone (5x speed; [full-speed video](images/voice_command.mp4)). The video uses the earlier Turkish commands; the simulation now listens for English:
 
-Yaşadığımız sorunlar ve nasıl çözdüğümüz, önce/sonra görselleri ve [yan yana videosuyla](gorseller/hatali_dogru.mp4): [Karşılaştığımız sorunlar](simulasyon/README.md#karşılaştığımız-sorunlar-ve-çözümleri)
+![All objects are moved by voice command](images/voice_command.gif)
 
-## Klasörler
-- `simulasyon/` – 3D simülasyon, Blender modeli, simülasyonun USB ile bağlanabildiği Arduino kodu (`robot_kol/robot_kol.ino`) ve otomatik testler
-- `gorseller/` – README görselleri ve videoları
-- `index.html` – site adresini simülasyona yönlendirir
+The problems we ran into and how we solved them, with before/after images and a [side-by-side video](images/before_after.mp4): [Problems and solutions](simulation/README.md#problems-and-solutions)
+
+## Folders
+- `simulation/` – 3D simulation, Blender model, the Arduino code the simulation can connect to over USB (`robot_arm/robot_arm.ino`) and automated tests
+- `images/` – README images and videos
+- `index.html` – redirects the site address to the simulation

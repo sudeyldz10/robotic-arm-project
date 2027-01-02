@@ -1,4 +1,4 @@
-// Bilgisayarda test için sahte Arduino çekirdeği (sadece robot_kol.ino'nun kullandıkları)
+// Fake Arduino core for testing on a computer (only what robot_arm.ino uses)
 #pragma once
 #include <cstdint>
 #include <cstdio>
@@ -19,16 +19,16 @@ extern unsigned long mock_millis;
 inline unsigned long millis() { return mock_millis; }
 
 struct MockSerial {
-  std::string giris, cikis;
-  size_t okunan = 0;
+  std::string input, output;
+  size_t readCount = 0;
   void begin(long) {}
-  int available() { return (int)(giris.size() - okunan); }
-  int read() { return okunan < giris.size() ? (unsigned char)giris[okunan++] : -1; }
-  void print(const char *s) { cikis += s; }
-  void print(char c) { cikis += c; }
-  void print(int v) { cikis += std::to_string(v); }
-  void print(long v) { cikis += std::to_string(v); }
-  void print(double v, int basamak = 2) { char b[32]; snprintf(b, sizeof b, "%.*f", basamak, v); cikis += b; }
-  void println(const char *s) { cikis += s; cikis += '\n'; }
+  int available() { return (int)(input.size() - readCount); }
+  int read() { return readCount < input.size() ? (unsigned char)input[readCount++] : -1; }
+  void print(const char *s) { output += s; }
+  void print(char c) { output += c; }
+  void print(int v) { output += std::to_string(v); }
+  void print(long v) { output += std::to_string(v); }
+  void print(double v, int digits = 2) { char b[32]; snprintf(b, sizeof b, "%.*f", digits, v); output += b; }
+  void println(const char *s) { output += s; output += '\n'; }
 };
 extern MockSerial Serial;
